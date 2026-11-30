@@ -662,3 +662,36 @@ señala el filtro activo y las filas muestran el sector seleccionado.
 Promoción posterior autorizada: equivalente `sql/produccion/021_masiva_sector_listado.sql`
 aplicado y verificado en producción el 2026-11-30; frontend publicado como
 `20261130-sector-listado`. Ver el registro de producción para evidencia y límites.
+
+### 155 · Contador de kits empacados (2026-11-30)
+
+Aplicada y verificada `155_masiva_contador_kits_empacados.sql` en ORBILOQ-DEV.
+La columna Kits empacados contaba kits con contenedor y al menos una prenda
+validada; omitía kits terminados todavía sin contenedor o sin validaciones.
+Ahora cuenta cada kit con fecha de armado o contenedor asignado. La segunda
+condición conserva los históricos con evidencia de empaque pero sin fecha de
+armado; no se inventan fechas ni se deduce empaque solo por estar validado.
+
+El contador anterior se conserva como alias interno `kits_con_contenedor` para
+mantener el criterio existente de Estado COMPLETO. No modifica bultos, pesos,
+volumen, documentos, inventario, tiempos ni acciones. Por decisión expresa del
+usuario se conserva la validación directa y el registro paralelo: no se impone
+un bloqueo nuevo ni se fuerza el contador a ser mayor que las validaciones.
+Tabla de escritorio, tarjeta móvil, filtros y Excel usan el mismo campo del
+servidor; no requiere recompilar frontend.
+
+Ensayo local `node tools/test_masiva_contador_kits_empacados.mjs` aprobado:
+casos sintéticos 632/516/857, varias prendas por kit, armado sin validar,
+históricos con caja, ambas condiciones sin doble conteo, ausencia de evidencia,
+estado/bultos, filtros, vista base, registro real por RPC (iniciar/pausar/terminar),
+idempotencia LF/CRLF, permisos y equivalencia exacta DEV155/producción022.
+Incluye regresión de filtros de Sector154. Todos los fixtures se revierten.
+Revisión independiente sin defectos bloqueantes; consumidores responsive sin
+cambios de composición. Tabla local actualizada sin errores de consola.
+
+Verificación remota de solo lectura con authenticated sobre listas existentes;
+contador y filtro coinciden con la evidencia de empaque. OID20734, propietario,
+ACL, STABLE, SECURITY DEFINER y configuración conservados; comparación completa
+de definición limitada al delta previsto. 17.498 kits y 58.722 filas fuente antes
+y después. Equivalente022 aplicado a producción dentro de esta misma corrección
+solicitada sobre el caso productivo; ver su registro para resultados y límites.

@@ -521,3 +521,44 @@ El navegador cargó la versión nueva hasta el acceso, sin errores de consola.
 No había sesión de aplicación en producción: no se comprobó allí la tabla
 autenticada. La interfaz se probó en DEV y el contrato de sus filtros, con
 listas reales y rol authenticated, directamente en producción.
+
+### 022 · Kits empacados independientes de validación y contenedor (2026-11-30)
+
+Corregido el caso productivo solicitado de LE632 mediante
+`022_masiva_contador_kits_empacados.sql`, equivalente probado de DEV155.
+Diagnóstico: 28 kits con armado registrado y 28 validados, pero solo27 con caja;
+el contador omitía el kit sin contenedor. También afectaba516 y857. Había ocho
+históricos validados sin fecha de armado, todos con contenedor asignado.
+
+Kits empacados cuenta `armado IS NOT NULL OR caja_id IS NOT NULL`, una vez por
+kit. Cuenta el empaque registrado antes del escaneo y conserva la evidencia
+histórica del contenedor. El alias interno `kits_con_contenedor` mantiene la
+regla previa de Estado COMPLETO; no se cambian bultos ni requisitos de documentos.
+El usuario confirmó conservar el flujo actual: no se añadieron restricciones
+de validación ni se inventaron registros de empaque para cuadrar cifras.
+
+Instalación confirmada en QuiromarDesarrollo's Project (`cxrflhgnxvomcvxzugda`),
+con respaldo privado de la función anterior. Comparación completa antes/después
+confirma solo los cambios previstos e igualdad de definición con DEV. OID22491,
+propietario, ACL, STABLE, SECURITY DEFINER y configuración conservados.
+No hay DML ni cambios de tablas. Antes/después: 8.769 kits y 31.172 filas fuente.
+
+Comprobación real con authenticated y REPEATABLE READ READ ONLY / ROLLBACK:
+
+| Lista | Total kits | Empacados corregidos | Validados | Estado conservado |
+| --- | ---: | ---: | ---: | --- |
+| 632 | 28 | 28 | 28 | EMPAQUE PARCIAL |
+| 516 | 37 | 37 | 36 | EMPAQUE PARCIAL |
+| 857 | 44 | 44 | 44 | EMPAQUE PARCIAL |
+
+El filtro de Kits empacados devuelve las nuevas cantidades. Ver
+`022_masiva_contador_kits_empacados_verificar.sql`. Ensayo PostgreSQL local de
+los archivos exactos, equivalencia155/022, guardia de entorno, LF/CRLF,
+idempotencia, registro por RPC y regresiones aprobados por
+`node tools/test_masiva_contador_kits_empacados.mjs`.
+
+No requiere publicar frontend: el sitio existente consulta el resultado nuevo;
+también lo utiliza el informe Excel. La tabla local DEV se refrescó sin errores.
+La comprobación productiva fue contra la consulta del servidor, sin sesión de
+aplicación para revisar visualmente la tabla de producción. No se movieron kits
+reales ni se modificaron validaciones, inventario, tiempos o documentos.
