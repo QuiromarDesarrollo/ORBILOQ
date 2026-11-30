@@ -29,16 +29,26 @@ final usuarioSesionProvider = FutureProvider<UsuarioSesion?>((ref) async {
   final user = Supabase.instance.client.auth.currentUser;
   if (user == null) return null;
   // Un JWT puede seguir vigente tras desactivar la cuenta: revalidar el perfil.
-  final timer = Timer(const Duration(seconds: 30), () => ref.invalidateSelf());
-  ref.onDispose(timer.cancel);
+  Timer? timer;
+  var vigente = true;
+  ref.onDispose(() {
+    vigente = false;
+    timer?.cancel();
+  });
 
-  final fila =
-      await Supabase.instance.client
-          .from('usuarios')
-          .select('numero_usuario, nombre, rol, roles')
-          .eq('activo', true)
-          .eq('auth_id', user.id)
-          .maybeSingle();
+  final fila = await Supabase.instance.client
+      .from('usuarios')
+      .select('numero_usuario, nombre, rol, roles')
+      .eq('activo', true)
+      .eq('auth_id', user.id)
+      .maybeSingle()
+      .timeout(const Duration(seconds: 90))
+      .whenComplete(() {
+        // Programar la siguiente comprobación al terminar la actual.
+        if (vigente) {
+          timer = Timer(const Duration(seconds: 30), ref.invalidateSelf);
+        }
+      });
 
   if (fila == null) return null;
   final rol = RolCuenta.desde(fila['rol'] as String);

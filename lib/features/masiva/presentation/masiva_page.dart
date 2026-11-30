@@ -641,7 +641,18 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
   @override
   Widget build(BuildContext context) {
     final remote = ref.watch(usarSupabaseProvider);
-    final user = remote ? ref.watch(usuarioSesionProvider).valueOrNull : null;
+    final sesion = remote ? ref.watch(usuarioSesionProvider) : null;
+    if (sesion != null && sesion.hasError) {
+      return Scaffold(body: Center(child: TextButton.icon(
+        icon: const Icon(Icons.refresh),
+        label: const Text('No se pudo verificar la sesión. Reintentar'),
+        onPressed: sesion.isLoading ? null : () => ref.invalidate(usuarioSesionProvider),
+      )));
+    }
+    if (sesion != null && sesion.isLoading && (!sesion.hasValue || sesion.isReloading)) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final user = sesion?.valueOrNull;
     if (!masivaHabilitada() ||
         (remote &&
             user?.tieneRol(RolCuenta.admin) != true &&

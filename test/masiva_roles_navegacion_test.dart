@@ -63,6 +63,27 @@ Future<void> openMenu(WidgetTester tester, double width) async {
 }
 
 void main() {
+  testWidgets('Un fallo al verificar cuenta permite reintentar y conserva una denegacion real', (tester) async {
+    var intentos = 0;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        usarSupabaseProvider.overrideWithValue(true),
+        transporteBorradorUsuarioProvider.overrideWithValue(null),
+        masivaRepositoryProvider.overrideWithValue(MasivaFixture()),
+        usuarioSesionProvider.overrideWith((ref) async {
+          if (++intentos == 1) throw Exception('conexion interrumpida');
+          return null;
+        }),
+      ],
+      child: const MaterialApp(home: MasivaPage()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('No tienes acceso a Masiva.'), findsNothing);
+    await tester.tap(find.text('No se pudo verificar la sesión. Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('No tienes acceso a Masiva.'), findsOneWidget);
+    expect(intentos, 2);
+  });
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final font =

@@ -44,8 +44,13 @@ class _PuertaDeEntrada extends ConsumerWidget {
     final pal = palOf(context);
     return sesion.when(
       loading: () => Scaffold(backgroundColor: pal.bg, body: WmsLoadingPanel()),
-      error:
-          (e, _) => LoginPage(errorInicial: 'Error verificando la sesiÃ³n: $e'),
+      error: (_, __) => Scaffold(
+        body: Center(child: TextButton.icon(
+          icon: const Icon(Icons.refresh),
+          label: const Text('No se pudo verificar la sesión. Reintentar'),
+          onPressed: () => ref.invalidate(usuarioSesionProvider),
+        )),
+      ),
       data:
           (usuario) =>
               usuario == null
