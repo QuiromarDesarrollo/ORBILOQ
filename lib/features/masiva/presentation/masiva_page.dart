@@ -171,6 +171,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
   String? _scanFeedback, _lastScanSku;
   final _scaffold = GlobalKey<ScaffoldState>();
   Timer? _timer;
+  DateTime? _ultimoFalloLectura;
   int _section = 0, _page = 1, _epoch = 0;
   bool _loading = true, _dialog = false;
   bool _editingPackedKit = false;
@@ -272,6 +273,11 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      final estado = WidgetsBinding.instance.lifecycleState;
+      if (estado == AppLifecycleState.hidden || estado == AppLifecycleState.paused ||
+          ModalRoute.of(context)?.isCurrent == false) return;
+      final fallo = _ultimoFalloLectura;
+      if (fallo != null && DateTime.now().difference(fallo) < const Duration(minutes: 2)) return;
       if (!_dialog &&
           !_cameraOpen &&
           !_scanning &&
@@ -358,6 +364,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         }
         _redraw(() {
           _data = {..._data, ...result, 'opciones': _data['opciones']};
+          _ultimoFalloLectura = null;
           _masterLoadedPage = requestedPage;
           _masterLoadedSize = requestedSize;
           _loading = false;
@@ -506,6 +513,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         }
       }
       _redraw(() {
+        _ultimoFalloLectura = null;
         _operations = available;
         _operationId = id;
         _data = data;
@@ -546,6 +554,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
           _page = _masterLoadedPage;
           _masterPageSize = _masterLoadedSize;
         }
+        _ultimoFalloLectura = DateTime.now();
         _error = errorMasiva(e);
       });
     } finally {
@@ -1070,7 +1079,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                         const SizedBox(height: 24),
                         if (_updated != null && _operationId != null)
                           Text(
-                            'Última actualización: ${_updated!.hour.toString().padLeft(2, '0')}:${_updated!.minute.toString().padLeft(2, '0')} · Actualización automática cada 30 s',
+                            'Última actualización: ${_updated!.hour.toString().padLeft(2, '0')}:${_updated!.minute.toString().padLeft(2, '0')} · Actualización automática',
                             style: const TextStyle(color: _muted, fontSize: 11),
                           ),
                       ],

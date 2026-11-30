@@ -44,15 +44,14 @@ class MasivaRepository {
     return '${s.substring(0, 8)}-${s.substring(8, 12)}-${s.substring(12, 16)}-${s.substring(16, 20)}-${s.substring(20)}';
   }
 
-  // Solo lecturas. Una cancelación confirmada por el servidor permite un
-  // segundo intento. Una espera agotada en el cliente no duplica la consulta.
+  // Reintentar solo si la API no alcanzó a ejecutar la lectura.
   Future<dynamic> _leer(Future<dynamic> Function() consulta) async {
     const limite = Duration(seconds: 90);
     final reloj = Stopwatch()..start();
     try {
       return await consulta().timeout(limite);
     } on PostgrestException catch (error) {
-      if (!const {'57014', 'PGRST002', 'PGRST003'}.contains(error.code)) {
+      if (!const {'PGRST002', 'PGRST003'}.contains(error.code)) {
         rethrow;
       }
       await Future<void>.delayed(const Duration(seconds: 1));

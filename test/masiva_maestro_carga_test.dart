@@ -52,6 +52,21 @@ class PagingFixture extends MasivaFixture {
 }
 
 void main() {
+  testWidgets('Una lectura fallida espera antes de recargar y permite reintento manual', (tester) async {
+    final repo = PagingFixture()..fail = true;
+    await mount(tester, const Size(1440, 1000), repo);
+    await tester.tap(find.text('Listado maestro').first);
+    await tester.pumpAndSettle();
+    final solicitudes = repo.maestroConsultas.length;
+    expect(find.text('Reintentar'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 30));
+    expect(repo.maestroConsultas.length, solicitudes);
+    repo.fail = false;
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(repo.maestroConsultas.length, solicitudes + 1);
+    expect(tester.widget<MasivaMaestroTabla>(find.byType(MasivaMaestroTabla)).filas, isNotEmpty);
+  });
   testWidgets('temporizador no solapa recargas silenciosas lentas', (
     tester,
   ) async {

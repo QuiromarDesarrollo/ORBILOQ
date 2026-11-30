@@ -23,8 +23,8 @@ class RecordingMasiva extends MasivaRepository {
 }
 
 void main() {
-  test('Reintenta una lectura cancelada y respeta los errores de acceso', () async {
-    for (final code in ['57014', '42501']) {
+  test('Reintenta solo si la API no pudo iniciar la lectura', () async {
+    for (final code in ['PGRST003', '57014', '42501']) {
       var solicitudes = 0;
       final client = SupabaseClient(
         'https://masiva.test', 'test-key',
@@ -39,7 +39,7 @@ void main() {
         }),
       );
       final consulta = MasivaRepository(client).consultar();
-      if (code == '42501') {
+      if (code != 'PGRST003') {
         await expectLater(consulta, throwsA(isA<PostgrestException>()));
         expect(solicitudes, 1);
       } else {
