@@ -39,60 +39,76 @@ class CargasDespacho extends CargasRecepcion {
 }
 
 void main() {
-  testWidgets(
-    'Sincronizar Despacho inicia stock y ambos catalogos en paralelo',
-    (tester) async {
-      tester.view.physicalSize = const Size(1440, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final repo = CargasDespacho();
-      final destinos = Completer<List<Map<String, dynamic>>>();
-      final empaques = Completer<List<Map<String, dynamic>>>();
-      var consultasDestinos = 0, consultasEmpaques = 0;
-      var bloqueados = false;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            wmsRepositoryProvider.overrideWithValue(repo),
-            usuarioSesionProvider.overrideWith((ref) async => null),
-            wmsSnapshotProvider.overrideWith(
-              (ref) => Stream.value(WmsSnapshot(kardex: [], lotes: [])),
+  for (final (width, escala) in [
+    (320.0, 1.0),
+    (360.0, 1.0),
+    (390.0, 1.3),
+    (1440.0, 1.0),
+  ]) {
+    testWidgets(
+      'Sincronizar Despacho $width texto $escala inicia stock y catalogos en paralelo',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repo = CargasDespacho();
+        final destinos = Completer<List<Map<String, dynamic>>>();
+        final empaques = Completer<List<Map<String, dynamic>>>();
+        var consultasDestinos = 0, consultasEmpaques = 0;
+        var bloqueados = false;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              wmsRepositoryProvider.overrideWithValue(repo),
+              usuarioSesionProvider.overrideWith((ref) async => null),
+              wmsSnapshotProvider.overrideWith(
+                (ref) => Stream.value(WmsSnapshot(kardex: [], lotes: [])),
+              ),
+              destinatariosEmpaqueProvider.overrideWith((ref) async {
+                consultasDestinos++;
+                return bloqueados ? destinos.future : [];
+              }),
+              empaquesProvider.overrideWith((ref) async {
+                consultasEmpaques++;
+                return bloqueados ? empaques.future : [];
+              }),
+            ],
+            child: MaterialApp(
+              builder:
+                  (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(escala)),
+                    child: child!,
+                  ),
+              home: const Scaffold(body: DespachoDialog()),
             ),
-            destinatariosEmpaqueProvider.overrideWith((ref) async {
-              consultasDestinos++;
-              return bloqueados ? destinos.future : [];
-            }),
-            empaquesProvider.overrideWith((ref) async {
-              consultasEmpaques++;
-              return bloqueados ? empaques.future : [];
-            }),
-          ],
-          child: const MaterialApp(home: Scaffold(body: DespachoDialog())),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final antesD = consultasDestinos, antesE = consultasEmpaques;
-      bloqueados = true;
-      await tester.tap(
-        find.byKey(const ValueKey('despacho-sincronizar-datos')),
-      );
-      await tester.pump();
-      expect(repo.refrescos, 1);
-      expect(consultasDestinos, antesD + 1);
-      expect(consultasEmpaques, antesE + 1);
-      expect(repo.actualizado.isCompleted, isFalse);
-      destinos.complete([]);
-      empaques.complete([]);
-      await tester.pump();
-      expect(find.text('Sincronizando…'), findsOneWidget);
-      repo.actualizado.complete();
-      await tester.pumpAndSettle();
-      expect(find.text('Datos actualizados'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+          ),
+        );
+        await tester.pumpAndSettle();
+        final antesD = consultasDestinos, antesE = consultasEmpaques;
+        bloqueados = true;
+        await tester.tap(
+          find.byKey(const ValueKey('despacho-sincronizar-datos')),
+        );
+        await tester.pump();
+        expect(repo.refrescos, 1);
+        expect(consultasDestinos, antesD + 1);
+        expect(consultasEmpaques, antesE + 1);
+        expect(repo.actualizado.isCompleted, isFalse);
+        destinos.complete([]);
+        empaques.complete([]);
+        await tester.pump();
+        expect(find.text('Sincronizando…'), findsOneWidget);
+        repo.actualizado.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Datos actualizados'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
   testWidgets(
     'Historial de Bodega inicia movimientos sin esperar al snapshot',
     (tester) async {

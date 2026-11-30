@@ -47,6 +47,17 @@ comprobaciones de búsqueda, dirección, cantidades y snapshots históricos.
 Inventario pasó 10/10 y catálogo compartido 8/8. El fallo original de reapertura
 se reprodujo igualmente en el HEAD exacto `4a3df70`, sin cambios de aplicación.
 
+El recorrido completo terminó con 837 aprobadas, siete fallos iniciales y una
+omitida por un Excel externo no disponible. Los siete casos pasaron al
+reejecutarlos tras corregir los dos desbordamientos de Despacho y actualizar
+cinco pruebas antiguas.
+La ejecución final conjunta de los cuatro archivos que habían fallado y de
+cargas operativas terminó con 49/49 aprobadas. Incluye sincronización en
+320/360/390 px con texto ampliado, 1440 px y alternancia de Liberados.
+El segundo desbordamiento era de 2,7 px a 360 px: el panel de sincronización
+reservaba un separador aun sin mensaje. Ahora alinea directamente el botón;
+con mensajes conserva la composición vertical en espacios estrechos.
+
 ## Verificación antes de publicar
 
 - Seis pruebas nuevas de Maestro: borrador/consulta, timer, paginación, Enter,

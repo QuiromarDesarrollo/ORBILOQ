@@ -361,7 +361,10 @@ class _DespachoState extends ConsumerState<DespachoDialog> {
           if (!mostrarBoton) return mensajes;
           final hayMensaje =
               _avisoBorrador != null || _resultadoSincronizacion != null;
-          return constraints.maxWidth < 600 && hayMensaje
+          if (!hayMensaje) {
+            return Align(alignment: Alignment.centerRight, child: boton);
+          }
+          return constraints.maxWidth < 600
               ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
