@@ -14,12 +14,22 @@ import '../../../data/despachos_oc_repository.dart';
 import '../../../shared/widgets/wms_alert.dart';
 import 'placa_quiromar_field.dart';
 
-class SeguimientoPanel extends ConsumerWidget {
+class SeguimientoPanel extends ConsumerStatefulWidget {
   const SeguimientoPanel({super.key, required this.pendientes});
   final Widget pendientes;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SeguimientoPanel> createState() => _SeguimientoPanelState();
+}
+
+class _SeguimientoPanelState extends ConsumerState<SeguimientoPanel> {
+  bool _liberadosVisitados = false;
+
+  @override
+  Widget build(BuildContext context) {
     final liberados = ref.watch(verEntregasProvider);
+    // No consultar todo el historial al abrir Por liberar. Una vez abierto se
+    // mantiene montado para conservar filtros y edición al alternar las vistas.
+    _liberadosVisitados = _liberadosVisitados || liberados;
     return Column(
       children: [
         Container(
@@ -78,7 +88,12 @@ class SeguimientoPanel extends ConsumerWidget {
         Expanded(
           child: IndexedStack(
             index: liberados ? 1 : 0,
-            children: [pendientes, const TablaEntregas()],
+            children: [
+              widget.pendientes,
+              _liberadosVisitados
+                  ? const TablaEntregas()
+                  : const SizedBox.shrink(),
+            ],
           ),
         ),
       ],

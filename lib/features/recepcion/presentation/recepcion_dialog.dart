@@ -1275,10 +1275,13 @@ class _AccionRecepcion extends StatelessWidget {
 // Recepciones individuales: cantidades y fechas del libro de movimientos.
 final _recepcionesHistorialProvider =
     FutureProvider.autoDispose<List<GrupoHistorial>>((ref) async {
-      final snapshot = await ref.watch(wmsSnapshotProvider.future);
-      final movimientos =
-          await ref.watch(wmsRepositoryProvider).cargarRecepciones();
-      return historialRecepcionesDiarias(movimientos, snapshot);
+      final snapshot = ref.watch(wmsSnapshotProvider.future);
+      final movimientos = ref.watch(wmsRepositoryProvider).cargarRecepciones();
+      final datos = await Future.wait<Object>([snapshot, movimientos]);
+      return historialRecepcionesDiarias(
+        datos[1] as List<Movimiento>,
+        datos[0] as WmsSnapshot,
+      );
     });
 
 class _HistorialTab extends ConsumerWidget {

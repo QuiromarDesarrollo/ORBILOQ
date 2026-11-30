@@ -41,12 +41,18 @@ final dashboardEjecutivoProvider = FutureProvider.autoDispose<DatosDashboard>((
       'Conecta la base de pruebas con los reportes de Administrador (SQL 062).',
     );
   }
-  final resumen = await repo.resumen();
+  // Son lecturas independientes. Iniciarlas juntas permite compartir el corte
+  // en vuelo del repositorio sin sumar dos esperas de red.
+  final resultados = await Future.wait<Object>([
+    repo.resumen(),
+    repo.cargar('movimientos'),
+  ]);
+  final resumen = resultados[0] as FilaReporte;
   final corte = DateTime.tryParse('${resumen['actualizado_en']}');
   if (corte == null) {
     throw StateError('El reporte no devolvió la fecha de corte.');
   }
-  final filas = await repo.cargar('movimientos');
+  final filas = resultados[1] as List<FilaReporte>;
   return DatosDashboard(filas, corte);
 });
 

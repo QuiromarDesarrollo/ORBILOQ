@@ -498,22 +498,21 @@ void main() {
       expect(find.text('Empaques'), findsOneWidget);
       expect(find.text('Confirmar'), findsOneWidget);
       expect(find.text('Seleccionar para despacho'), findsNothing);
-      await tester.ensureVisible(
-        find.text('Buscar y seleccionar destinatario o sede'),
+      final buscarDestino = find.byKey(
+        const ValueKey('despacho-destino-busqueda'),
       );
-      await tester.tap(find.text('Buscar y seleccionar destinatario o sede'));
+      await tester.ensureVisible(buscarDestino);
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byWidgetPredicate(
-          (w) =>
-              w is TextField &&
-              w.decoration?.hintText == 'Buscar destinatario o sede',
-        ),
-        'Sede Norte',
+      await tester.tap(buscarDestino);
+      await tester.pumpAndSettle();
+      await tester.enterText(buscarDestino, 'Sede Norte');
+      await tester.pumpAndSettle();
+      final opcionDestino = find.byKey(
+        const ValueKey('destino-opcion-destino-prueba'),
       );
-      await tester.pumpAndSettle();
-      expect(find.byType(ListTile), findsOneWidget);
-      await tester.tap(find.byType(ListTile));
+      expect(opcionDestino, findsOneWidget);
+      expect(find.textContaining('Sede Norte'), findsWidgets);
+      await tester.tap(opcionDestino);
       await tester.pumpAndSettle();
       expect(find.text('Calle 10'), findsOneWidget);
       await tester.enterText(
@@ -525,8 +524,10 @@ void main() {
       await tester.tap(find.text('Elegir prendas'));
       await tester.pumpAndSettle();
       expect(find.textContaining('35 en bodega'), findsWidgets);
-      await tester.ensureVisible(find.text('Armar empaques'));
-      await tester.tap(find.text('Armar empaques'));
+      final armarEmpaques = find.widgetWithText(FilledButton, 'Armar empaques');
+      await tester.ensureVisible(armarEmpaques);
+      await tester.pumpAndSettle();
+      await tester.tap(armarEmpaques);
       await tester.pumpAndSettle();
       expect(find.text('Revisar empaque'), findsOneWidget);
       expect(tester.takeException(), isNull);

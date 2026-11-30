@@ -19,6 +19,7 @@ const _listadoMaestroFixture = <MasivaJson>[
     'cliente': 'Cliente de ejemplo',
     'ciudad': 'Bogotá',
     'sede': 'Centro administrativo',
+    'sector': 'Operaciones',
     'direccion': 'Carrera 80 número 20-01',
     'responsable': 'Responsable de ejemplo',
     'total_piezas': 7,
@@ -43,6 +44,7 @@ const _listadoMaestroFixture = <MasivaJson>[
     'cliente': 'Cliente de ejemplo',
     'ciudad': 'Cali',
     'sede': 'Sede sur',
+    'sector': 'Sector sur',
     'direccion': 'Calle 10 número 15-02',
     'responsable': 'Otra responsable',
     'total_piezas': 0,
@@ -594,14 +596,14 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
-  test('Los fixtures cubren las 22 y 36 columnas del maestro', () {
+  test('Los fixtures cubren las 23 y 36 columnas del maestro', () {
     expect(
       masivaListadoColumnas
           .singleWhere((column) => column.key == 'fecha_generado')
           .title,
       'Fecha de PDF',
     );
-    expect(masivaListadoColumnas.length, 22);
+    expect(masivaListadoColumnas.length, 23);
     expect(masivaBaseColumnas.length, 36);
     for (final row in _listadoMaestroFixture) {
       expect(row.keys.toSet(), masivaListadoColumnas.map((c) => c.key).toSet());

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'lecturas_en_curso.dart';
 
 typedef FilaReporte = Map<String, dynamic>;
 
@@ -12,6 +13,11 @@ abstract class ReportesAdminRepository {
 class SupabaseReportesAdminRepository implements ReportesAdminRepository {
   SupabaseReportesAdminRepository(this.client);
   final SupabaseClient client;
+  final _lecturas = LecturasEnCurso();
+  Object get _sesion => (
+    client.auth.currentUser?.id,
+    client.auth.currentSession?.accessToken,
+  );
   @override
   Future<List<FilaReporte>> trazabilidadOp() async {
     final datos = await client.rpc('admin_trazabilidad_op');
@@ -22,10 +28,26 @@ class SupabaseReportesAdminRepository implements ReportesAdminRepository {
 
   @override
   Future<FilaReporte> resumen() async => Map<String, dynamic>.from(
-    await client.rpc('admin_reporte_resumen') as Map,
+    await _lecturas.leer<FilaReporte>(
+      clave: 'resumen',
+      sesion: _sesion,
+      consultar:
+          () async => Map<String, dynamic>.from(
+            await client.rpc('admin_reporte_resumen') as Map,
+          ),
+    ),
   );
   @override
-  Future<List<FilaReporte>> cargar(String tipo) async {
+  Future<List<FilaReporte>> cargar(String tipo) async => [
+    for (final fila in await _lecturas.leer<List<FilaReporte>>(
+      clave: ('reporte', tipo),
+      sesion: _sesion,
+      consultar: () => _cargar(tipo),
+    ))
+      Map<String, dynamic>.from(fila),
+  ];
+
+  Future<List<FilaReporte>> _cargar(String tipo) async {
     // El corte viene del servidor: el reloj del dispositivo puede estar desfasado.
     final corte = (await resumen())['actualizado_en'] as String;
     var cursor = '';

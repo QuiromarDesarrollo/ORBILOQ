@@ -82,6 +82,8 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
     'seccion': _section,
     'buscar': _search.text,
     'lista': _list.text,
+    'maestro_buscar_aplicado': _masterAppliedSearch,
+    'maestro_lista_aplicada': _masterAppliedList,
     'kit': _kit['id'],
     'tipo': _packType,
     'numero': _packNumber.text,
@@ -108,6 +110,10 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
     _section = _canAccessSection(section) ? section : _defaultSection;
     _search.text = d['buscar'] as String? ?? '';
     _list.text = d['lista'] as String? ?? '';
+    _masterAppliedSearch =
+        d['maestro_buscar_aplicado'] as String? ?? _search.text.trim();
+    _masterAppliedList =
+        d['maestro_lista_aplicada'] as String? ?? _list.text.trim();
     _kit = d['kit'] == null ? {} : {'id': d['kit']};
     _editingPackedKit = false;
     _packType = d['tipo'] as String?;
@@ -186,6 +192,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
   String? _validationListProgress;
   int _validationListRead = 0;
   MasivaJson _masterLoadedQuery = {};
+  String _masterAppliedSearch = '', _masterAppliedList = '';
   MasivaJson _balanceLoadedQuery = {};
   final Map<String, Set<String>> _receptionFilters = {};
   final Map<String, Set<String>> _masterFilters = {};
@@ -200,7 +207,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
     return jsonEncode([
       operation,
       _section,
-      _search.text.trim(),
+      _masterAppliedSearch,
       {for (final key in keys) key: (filters[key]!.toList()..sort())},
       _masterDateType,
       _masterDateParam(_masterFrom),
@@ -298,7 +305,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
   }
 
   Future<void> _load({bool silent = false, bool automatic = false}) async {
-    if (_scanning || (automatic && _activeLoads > 0)) return;
+    if (_busy != null || _scanning || (automatic && _activeLoads > 0)) return;
     if (!_canAccessSection(_section)) {
       _section = _defaultSection;
       _page = 1;
@@ -330,7 +337,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         final result = await _repo.consultarMaestro(
           operacion: _operationId!,
           vista: _section == 2 ? 'listado' : 'base',
-          buscar: _search.text.trim(),
+          buscar: _masterAppliedSearch,
           filtros: _masterQueryFilters,
           pagina: requestedPage,
           tamano: requestedSize,
@@ -381,7 +388,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         if (_isMaster) {
           masterCacheKey = _masterKey(id);
           masterQuery = {
-            'buscar': _search.text.trim(),
+            'buscar': _masterAppliedSearch,
             'filtros': _masterQueryFilters,
             'fecha_tipo': _masterDateType,
             'desde': _masterDateParam(_masterFrom),
@@ -393,7 +400,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
               ? _repo.consultarMaestro(
                 operacion: id,
                 vista: _section == 2 ? 'listado' : 'base',
-                buscar: _search.text.trim(),
+                buscar: _masterAppliedSearch,
                 filtros: _masterQueryFilters,
                 pagina: _page,
                 tamano: _masterPageSize,
@@ -418,8 +425,14 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                 lista: _list.text.trim(),
                 pagina: _page,
               ),
-          _repo.consultar(operacion: id, vista: 'personal'),
-          _repo.consultar(operacion: id, vista: 'empaques'),
+          if (const {2, 3, 7}.contains(_section))
+            _repo.consultar(operacion: id, vista: 'personal')
+          else
+            Future<MasivaJson>.value(const {}),
+          if (const {3, 7}.contains(_section))
+            _repo.consultar(operacion: id, vista: 'empaques')
+          else
+            Future<MasivaJson>.value(const {}),
           if (_section == 1)
             _repo.consultarRecepcion(
               operacion: id,
@@ -434,7 +447,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
             _repo.consultar(
               operacion: id,
               vista: 'asignaciones',
-              lista: _list.text.trim(),
+              lista: _masterAppliedList,
             ),
         ]);
         if (!mounted || serial != _epoch) return;
@@ -538,7 +551,9 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
     String lista = '',
     String buscar = '',
   }) async {
-    if (!_canAccessSection(index) || _scanning || _scanAlert) return;
+    if (!_canAccessSection(index) || _busy != null || _scanning || _scanAlert) {
+      return;
+    }
     setState(() {
       _section = index;
       _page = 1;
@@ -549,6 +564,8 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
       _masterLoadedQuery = {};
       _search.text = buscar;
       _list.text = lista;
+      _masterAppliedSearch = buscar.trim();
+      _masterAppliedList = lista.trim();
       _sku.clear();
       _scanFeedback = null;
       _lastScanSku = null;
@@ -757,16 +774,22 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
           ),
           body: Stack(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (desktop)
-                    SizedBox(
-                      width: 232,
-                      child: ColoredBox(color: _ink, child: _navigation(false)),
-                    ),
-                  Expanded(child: _body(width - (desktop ? 232 : 0))),
-                ],
+              ExcludeFocus(
+                excluding: _busy != null,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (desktop)
+                      SizedBox(
+                        width: 232,
+                        child: ColoredBox(
+                          color: _ink,
+                          child: _navigation(false),
+                        ),
+                      ),
+                    Expanded(child: _body(width - (desktop ? 232 : 0))),
+                  ],
+                ),
               ),
               if (_busy != null)
                 Positioned.fill(
@@ -1067,9 +1090,10 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                     )
                     .toList(),
             onChanged:
-                _scanning || _scanAlert
+                _busy != null || _scanning || _scanAlert
                     ? null
                     : (v) {
+                      if (_busy != null) return;
                       setState(() {
                         _operationId = v;
                         _receiptSupplier = null;
@@ -1093,6 +1117,9 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                         _masterUntil = null;
                         _search.clear();
                         _list.clear();
+                        _masterAppliedSearch = '';
+                        _masterAppliedList = '';
+                        _masterLoadedQuery = {};
                       });
                       _load();
                     },
@@ -1104,7 +1131,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         ),
         if (_admin)
           OutlinedButton.icon(
-            onPressed: _repo.conectado ? _newOperation : null,
+            onPressed: _repo.conectado && _busy == null ? _newOperation : null,
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Nueva masiva'),
           ),

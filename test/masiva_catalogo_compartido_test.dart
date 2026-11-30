@@ -72,6 +72,7 @@ class _MasivaCatalogFixture extends ValidacionFixture {
 
   final _CatalogFixture catalog;
   bool historical;
+  bool reviewOpen = false;
   final String historicalPackageId;
 
   @override
@@ -123,6 +124,7 @@ class _MasivaCatalogFixture extends ValidacionFixture {
               ...kit,
               'caja': 7,
               'empaque_id': historicalPackageId,
+              'revision_abierta': reviewOpen,
               'empaque_snapshot': {
                 'nombre': 'Caja histórica original',
                 'tipo': 'caja',
@@ -138,6 +140,24 @@ class _MasivaCatalogFixture extends ValidacionFixture {
     }
     return base;
   }
+
+  @override
+  Future<MasivaJson> ejecutar(String accion, MasivaJson datos) async {
+    if (accion == 'reabrir') reviewOpen = true;
+    if (accion == 'embalar') reviewOpen = false;
+    return super.ejecutar(accion, datos);
+  }
+}
+
+Future<void> _reopenHistorical(WidgetTester tester) async {
+  await tapVisible(tester, find.text('Reabrir revisión'));
+  final motive = find.byWidgetPredicate(
+    (widget) =>
+        widget is TextField &&
+        widget.decoration?.labelText == 'Motivo de la reapertura *',
+  );
+  await tester.enterText(motive, 'Conservar empaque historico al guardar');
+  await tapVisible(tester, find.widgetWithText(FilledButton, 'Reabrir kit'));
 }
 
 Finder get _average =>
@@ -303,14 +323,30 @@ void main() {
         historicalPackageId: 'box1',
       );
       await openValidation(tester, repo, size: const Size(1366, 900));
+      expect(find.text('El kit ya está empacado'), findsOneWidget);
+      await tapVisible(tester, find.text('Ver'));
       expect(find.text('Caja histórica original'), findsOneWidget);
       expect(find.text('Caja mediana renombrada'), findsNothing);
       expect(
         tester.widget<DropdownButtonFormField<String>>(_type).onChanged,
         isNull,
       );
-      await tapVisible(tester, find.widgetWithText(FilledButton, 'Empacar'));
-      expect(repo.writes.single.data['empaque_id'], 'box1');
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Empacar'))
+            .onPressed,
+        isNull,
+      );
+      expect(repo.writes, isEmpty);
+      await _reopenHistorical(tester);
+      expect(repo.writes.single.action, 'reabrir');
+      expect(find.text('Caja histórica original'), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.widgetWithText(FilledButton, 'Guardar cambios'),
+      );
+      expect(repo.writes.map((write) => write.action), ['reabrir', 'embalar']);
+      expect(repo.writes.last.data['empaque_id'], 'box1');
       repo.historical = false;
       await searchPerson(tester);
       await tapVisible(tester, _type);
@@ -393,6 +429,8 @@ void main() {
         final catalog = _CatalogFixture();
         final repo = _MasivaCatalogFixture(catalog, historical: true);
         await openValidation(tester, repo, size: size);
+        expect(find.text('El kit ya está empacado'), findsOneWidget);
+        await tapVisible(tester, find.text('Ver'));
         await tester.ensureVisible(_type);
         await tester.pumpAndSettle();
         final historical = tester.widget<DropdownButtonFormField<String>>(
@@ -410,10 +448,28 @@ void main() {
           tester,
           'masiva-catalogo-historico-${size.width.toInt()}',
         );
-        await tapVisible(tester, find.widgetWithText(FilledButton, 'Empacar'));
-        expect(repo.writes.single.action, 'embalar');
-        expect(repo.writes.single.data['empaque_id'], 'old-box');
-        expect(repo.writes.single.data['caja'], 7);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Empacar'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(repo.writes, isEmpty);
+        await _reopenHistorical(tester);
+        expect(repo.writes.single.action, 'reabrir');
+        expect(find.text('Caja histórica original'), findsOneWidget);
+        await tapVisible(
+          tester,
+          find.widgetWithText(FilledButton, 'Guardar cambios'),
+        );
+        expect(repo.writes.map((write) => write.action), [
+          'reabrir',
+          'embalar',
+        ]);
+        expect(repo.writes.last.data['empaque_id'], 'old-box');
+        expect(repo.writes.last.data['caja'], 7);
         repo.historical = false;
         await searchPerson(tester);
         await tapVisible(tester, _type);
@@ -429,7 +485,11 @@ void main() {
           '8',
         );
         await tapVisible(tester, find.widgetWithText(FilledButton, 'Empacar'));
-        expect(repo.writes, hasLength(2));
+        expect(repo.writes.map((write) => write.action), [
+          'reabrir',
+          'embalar',
+          'embalar',
+        ]);
         expect(repo.writes.last.data['empaque_id'], 'box1');
         expect(repo.writes.last.data['caja'], 8);
         expect(tester.takeException(), isNull);

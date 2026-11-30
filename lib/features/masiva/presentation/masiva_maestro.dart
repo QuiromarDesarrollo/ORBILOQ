@@ -3,8 +3,17 @@ part of 'masiva_page.dart';
 extension _MasivaMaster on _MasivaPageState {
   Map<String, Set<String>> get _masterQueryFilters => {
     for (final e in _masterFilters.entries) e.key: {...e.value},
-    if (_list.text.trim().isNotEmpty) 'lista': {_list.text.trim()},
+    if (_masterAppliedList.isNotEmpty) 'lista': {_masterAppliedList},
   };
+
+  void _masterApplyDraft() {
+    if (_busy != null || _scanning || _scanAlert) return;
+    _masterAppliedSearch = _search.text.trim();
+    _masterAppliedList = _list.text.trim();
+    _page = 1;
+    _selectedLists.clear();
+    _load();
+  }
 
   String? _masterDateParam(DateTime? value) =>
       value == null
@@ -77,18 +86,10 @@ extension _MasivaMaster on _MasivaPageState {
                   suffixIcon: IconButton(
                     tooltip: 'Consultar',
                     icon: const Icon(Icons.arrow_forward),
-                    onPressed: () {
-                      _page = 1;
-                      _selectedLists.clear();
-                      _load();
-                    },
+                    onPressed: _masterApplyDraft,
                   ),
                 ),
-                onSubmitted: (_) {
-                  _page = 1;
-                  _selectedLists.clear();
-                  _load();
-                },
+                onSubmitted: (_) => _masterApplyDraft(),
               ),
             ),
             SizedBox(
@@ -100,11 +101,7 @@ extension _MasivaMaster on _MasivaPageState {
                   labelText: 'Lista de empaque',
                   hintText: 'Todas las listas',
                 ),
-                onSubmitted: (_) {
-                  _page = 1;
-                  _selectedLists.clear();
-                  _load();
-                },
+                onSubmitted: (_) => _masterApplyDraft(),
               ),
             ),
             SizedBox(
@@ -167,6 +164,8 @@ extension _MasivaMaster on _MasivaPageState {
               onPressed: () {
                 _search.clear();
                 _list.clear();
+                _masterAppliedSearch = '';
+                _masterAppliedList = '';
                 _masterFilters.clear();
                 _selectedLists.clear();
                 _masterFrom = null;
@@ -281,6 +280,7 @@ extension _MasivaMaster on _MasivaPageState {
                 ..clear()
                 ..addAll(filters);
               _list.clear();
+              _masterAppliedList = '';
               _page = 1;
               _selectedLists.clear();
             });
@@ -391,19 +391,21 @@ extension _MasivaMaster on _MasivaPageState {
   Future<void> _masterExport() => _work(
     'Preparando el informe completo con los filtros seleccionados…',
     () async {
+      final operation = _operationId;
+      if (operation == null) return;
       final all = <MasivaJson>[];
       final ids = <String>{};
       int? expectedTotal;
       var page = 1;
       final base = _section == 8;
-      final query = _masterLoadedQuery;
+      final query = Map<String, dynamic>.from(_masterLoadedQuery);
       final filters = <String, Set<String>>{
         for (final e in mapaMasiva(query['filtros']).entries)
           e.key: Set<String>.from(e.value as Iterable),
       };
       while (true) {
         final result = await _repo.consultarMaestro(
-          operacion: _operationId!,
+          operacion: operation,
           vista: base ? 'base' : 'listado',
           buscar: '${query['buscar'] ?? ''}',
           filtros: filters,
@@ -442,6 +444,7 @@ extension _MasivaMaster on _MasivaPageState {
         for (final row in all) {for (final c in columns) c.title: row[c.key]},
       ], nombre: base ? 'Base_de_datos_maestra' : 'Listado_maestro');
     },
+    refresh: false,
   );
 
   Future<void> _masterTemplate() =>
@@ -547,7 +550,6 @@ extension _MasivaMaster on _MasivaPageState {
               : 'Listas_de_empaque_masiva_${lists.length}_listas.pdf';
       await descargarPdf(pdf, filename);
       _redraw(() => _selectedLists.clear());
-      await _load(silent: true);
     },
   );
 }

@@ -179,7 +179,15 @@ class SupabaseWmsRepository implements WmsRepository {
 
   @override
   Future<WmsSnapshot> cargarSnapshot() async {
-    await refrescar();
+    // La consulta puntual que coincide con el arranque puede aprovechar esa
+    // primera lectura. refrescar() sigue exigiendo otra lectura tras guardar.
+    final inicial =
+        _ultimo == null ? (_siguienteRecarga?.future ?? _recarga) : null;
+    if (inicial != null) {
+      await inicial;
+    } else {
+      await refrescar();
+    }
     return _ultimo!;
   }
 

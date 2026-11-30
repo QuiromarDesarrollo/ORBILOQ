@@ -46,6 +46,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Future<void> _ingresar() async {
+    if (_cargando) return;
     final repo = ref.read(authRepositoryProvider);
     if (repo == null) {
       setState(
@@ -324,7 +325,7 @@ class _PanelFormulario extends StatelessWidget {
                 slate200,
                 slate500,
               ),
-              onSubmitted: (_) => onIngresar(),
+              onSubmitted: cargando ? null : (_) => onIngresar(),
             ),
             const SizedBox(height: 18),
             _etiqueta('CONTRASEÑA', slate500),
@@ -351,7 +352,7 @@ class _PanelFormulario extends StatelessWidget {
                   onPressed: onVerContrasena,
                 ),
               ),
-              onSubmitted: (_) => onIngresar(),
+              onSubmitted: cargando ? null : (_) => onIngresar(),
             ),
             const SizedBox(height: 26),
             SizedBox(

@@ -252,10 +252,11 @@ class _DespachoState extends ConsumerState<DespachoDialog> {
       _errorSincronizacion = false;
     });
     try {
-      await ref.read(wmsRepositoryProvider).refrescar();
+      final snapshot = ref.read(wmsRepositoryProvider).refrescar();
       ref.invalidate(destinatariosEmpaqueProvider);
       ref.invalidate(empaquesProvider);
       await Future.wait([
+        snapshot,
         ref.read(destinatariosEmpaqueProvider.future),
         ref.read(empaquesProvider.future),
       ]);
@@ -2806,7 +2807,7 @@ class _DespachoState extends ConsumerState<DespachoDialog> {
         return c.maxWidth >= 550 * escala
             ? Row(
               children: [
-                texto,
+                Flexible(child: texto),
                 const SizedBox(width: 12),
                 Expanded(child: barra),
               ],

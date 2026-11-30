@@ -16,12 +16,15 @@ List<Map<String, dynamic>> planificarDespacho(
   Map<String, int> cantidades,
 ) {
   final plan = <Map<String, dynamic>>[];
+  final porId = <String, ItemKardex>{};
+  for (final item in items) {
+    if (!item.eliminada) porId.putIfAbsent(item.id, () => item);
+  }
   for (final entrada in cantidades.entries) {
     if (entrada.value <= 0) {
       throw const FormatException('La cantidad debe ser mayor que cero.');
     }
-    final item =
-        items.where((i) => i.id == entrada.key && !i.eliminada).firstOrNull;
+    final item = porId[entrada.key];
     if (item == null) {
       throw const FormatException('La prenda ya no está disponible.');
     }
