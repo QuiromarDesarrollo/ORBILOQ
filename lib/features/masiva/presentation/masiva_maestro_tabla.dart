@@ -20,6 +20,7 @@ const masivaListadoColumnas = <MasivaMaestroColumna>[
   (key: 'cliente', title: 'Cliente', width: 185),
   (key: 'ciudad', title: 'Ciudad', width: 155),
   (key: 'sede', title: 'Sede', width: 170),
+  (key: 'sector', title: 'Sector', width: 160),
   (key: 'direccion', title: 'Dirección', width: 220),
   (key: 'responsable', title: 'Responsable', width: 185),
   (key: 'total_piezas', title: 'Total piezas', width: 130),

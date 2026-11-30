@@ -483,3 +483,33 @@ conservaron OID 22417, propietario, ACL y configuración. No quedaron operación
 personal ni empaques de prueba. La operación siguió en uso; auditorías globales
 variaron por actividad concurrente. No se trasladaron kits operativos desde esta
 sesión ni se publicó el cambio independiente de interfaz de Registrar empaque.
+
+### 021 · Sector en Listado maestro (2026-11-30)
+
+Aplicada y verificada `021_masiva_sector_listado.sql` en producción
+(`cxrflhgnxvomcvxzugda`), con autorización expresa para promover DEV 154.
+La consulta devuelve el sector guardado desde el Excel, lo incorpora a la búsqueda
+general y habilita las facetas globales del filtro. El frontend agrega Sector
+después de Sede usando la tabla y el filtro existentes; también lo incluye en el
+informe Excel por su definición compartida de columnas.
+
+Preverificación: Masiva III 2026, operación
+`3dfe3397-261f-4446-b148-657adcabb076`, 902 listas y 24 sectores. Respaldo privado
+de definición y metadatos exportado antes de aplicar. Única modificación de base:
+la definición de `masiva_maestro_consultar`; sin DML ni cambios de tablas.
+Comparación completa antes/después confirmó exclusivamente los cambios previstos.
+OID 22491, propietario, ACL, STABLE, SECURITY DEFINER y configuración conservados.
+Conteos antes/después: 902 listas, 31.172 filas fuente y 8.769 kits.
+
+Ensayo local `node tools/test_masiva_sector_listado.mjs`: equivalencia exacta
+154/021, rechazo de entorno incorrecto, LF/CRLF, idempotencia, permisos,
+importación por RPC, paginación, vacíos, multiselección y combinaciones aprobados.
+`021_masiva_sector_listado_verificar.sql` pasó en producción en BEGIN READ ONLY /
+ROLLBACK con rol authenticated: columna, total, facetas globales, filtro de las
+284 listas TRANSPORTADORA y combinación con Ciudad coinciden con las tablas.
+No se crearon fixtures ni se cambiaron datos operativos. Interfaz ya verificada
+en DEV, con 18 pruebas aprobadas y revisión visual 390/768/1440; una prueba
+opcional de un Excel externo no disponible quedó omitida.
+
+Publicación de la pantalla en curso; se documentará el resultado y la revisión
+servida al completar el despliegue.

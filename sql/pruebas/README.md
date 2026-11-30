@@ -630,3 +630,31 @@ verificado en la misma fecha; ver README de producción para alcance y límites.
 Aplicada y verificada en ORBILOQ-DEV (`igfuafcekcpugpmsoqbe`) mediante el editor SQL autenticado. `seguimiento_placas_quiromar()` reutiliza `seguimiento_acceso()` y devuelve exclusivamente las placas de `conductor_vehiculos`; no expone documentos, conductor, kilometraje ni checklist. No modifica vehículos ni entregas.
 
 Verificación: 2 placas / 2 vehículos, acceso anónimo bloqueado y consulta sin sesión rechazada. Ver `143_seguimiento_placas_quiromar_verificar.sql` y `output/verificaciones/seguimiento-placas-dev.png`.
+
+### 154 · Sector en Listado maestro (2026-11-30)
+
+`154_masiva_sector_listado.sql` aplicada y verificada únicamente en ORBILOQ-DEV
+(`igfuafcekcpugpmsoqbe`). El Listado maestro muestra Sector después de Sede,
+reutilizando `masiva_listas.sector`, guardado desde el Excel. Incorpora el campo
+a la búsqueda general y a los filtros globales existentes: selección múltiple,
+valores sin registrar y combinación con otras columnas. Las opciones consideran
+toda la consulta, no solo la página visible. El informe Excel comparte la misma
+definición de columnas e incluye Sector. Sin cambios de tablas ni datos.
+
+Verificación remota de solo lectura sobre MASIVA PRUEBA III 2026: las 1.015 listas
+conservan un único sector por lista en su fuente importada; el filtro por sector
+y su combinación con ciudad coinciden con las cantidades consultadas directamente.
+Función OID 20734, propietario, permisos, STABLE, SECURITY DEFINER y configuración
+conservados; comparación completa de la definición limitada a los cambios previstos.
+Antes/después: 58.722 filas fuente y 17.498 kits, sin modificaciones.
+
+Ensayo PostgreSQL: `node tools/test_masiva_sector_listado.mjs`, con importación
+sintética mediante la RPC real, paginación de 37 listas, aislamiento, filtros,
+facetas, permisos e idempotencia LF/CRLF. Todos los fixtures se revierten.
+Interfaz: cinco pruebas nuevas en `test/masiva_maestro_sector_test.dart` y trece
+pruebas de regresión aprobadas; una prueba opcional omitida por ausencia de su
+Excel externo. Análisis Dart sin incidencias. Revisión visual independiente en
+390/768/1440 px, incluyendo la consulta y aplicación del filtro. No desplegado
+a producción. En el navegador local se comprobó el valor de Sector y la búsqueda,
+selección y aplicación de TRANSPORTADORA con datos reales de DEV; la columna
+señala el filtro activo y las filas muestran el sector seleccionado.
