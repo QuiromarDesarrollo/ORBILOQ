@@ -584,3 +584,9 @@ en el Nano de producción; el health PROD también agotó espera, DEV respondió
 El usuario eligió mantener el servidor actual. La propuesta Micro al mismo
 costo se canceló y Nano quedó seleccionado. No hubo reinicio ni cambio de capacidad.
 Detalle y límites: `docs/rendimiento-20261130.md`.
+
+### Consultas de lectura 156 / 023 · 2026-11-30
+
+`023_optimizar_consultas_lectura.sql` fue aplicada y confirmada en producción después de ensayo A/B y aplicación DEV156. Optimiza Kardex, totales de Masiva y una materialización de Maestro; añade lectura WMS conjunta sin repetir vistas por cada página. Conserva datos, identidad/ACL/opciones de las consultas existentes y acceso por cuenta activa. No modifica el servidor Nano ni lo reinicia.
+
+El frontend debe usar el RPC nuevo para reducir la paginación repetida; la vía previa sigue disponible. Las primeras pruebas productivas siguieron encontrando esperas del servicio; no se acredita su solución completa. Ver `docs/consultas-rendimiento-20261130.md` para mediciones reales DEV, pruebas reproducibles, límites y publicación.

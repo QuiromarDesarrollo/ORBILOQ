@@ -231,7 +231,7 @@ void main() {
     test(
       'Snapshot inicial evita otra carga, respetando barrera posterior=$conRefrescoPosterior',
       () async {
-        final fuentes = inventarioEnPruebas ? 5 : 4;
+        final fuentes = inventarioEnPruebas ? 2 : 1;
         final inicio = List.generate(2, (_) => Completer<void>());
         final liberar = List.generate(2, (_) => Completer<void>());
         var consultas = 0;
@@ -247,7 +247,11 @@ void main() {
           if (consultas % fuentes == 0) inicio[ciclo].complete();
           await liberar[ciclo].future;
           request.response.headers.contentType = ContentType.json;
-          request.response.write('[]');
+          request.response.write(
+            request.uri.path.endsWith('/rpc/wms_snapshot_lectura')
+                ? '{"version":1,"kardex":[],"stock":[],"lote_items":[],"reservas":[]}'
+                : '[]',
+          );
           await request.response.close();
         });
         final client = SupabaseClient(

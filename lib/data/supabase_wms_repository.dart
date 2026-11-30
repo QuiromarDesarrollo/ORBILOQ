@@ -167,6 +167,7 @@ class SupabaseWmsRepository implements WmsRepository {
   Future<void>? _recarga;
   Completer<void>? _siguienteRecarga;
   bool _cerrado = false;
+  bool _lecturaConjuntaNoDisponible = false;
 
   // Agrupa avisos por fila sin iniciar varias lecturas completas simultaneas.
   void _programarRefresco() {
@@ -308,8 +309,40 @@ class SupabaseWmsRepository implements WmsRepository {
     }
   }
 
-  Future<WmsSnapshot> _cargarSnapshot() async {
-    final resultados = await Future.wait([
+  Future<List<List<Map<String, dynamic>>>> _datosOperativos() async {
+    if (!_lecturaConjuntaNoDisponible) {
+      try {
+        final datos = await _client.rpc('wms_snapshot_lectura');
+        if (datos is! Map || datos['version'] != 1) {
+          throw StateError(
+            'La lectura de operaciones devolvió un formato inválido.',
+          );
+        }
+        final resultados = <List<Map<String, dynamic>>>[];
+        for (final clave in ['kardex', 'stock', 'lote_items', 'reservas']) {
+          final filas = datos[clave];
+          if (filas is! List) {
+            throw StateError('La lectura de operaciones no incluyó $clave.');
+          }
+          resultados.add([
+            for (final fila in filas) Map<String, dynamic>.from(fila as Map),
+          ]);
+        }
+        return resultados;
+      } on PostgrestException catch (error) {
+        // Compatibilidad durante el despliegue. Los fallos de permisos,
+        // servidor o formato no deben repetir una carga costosa por otra vía.
+        final faltaEsteRpc = RegExp(
+          r'(?:^|[^\w.])(?:public\.)?wms_snapshot_lectura(?:\s*\(\s*\)|\s+without parameters\b)',
+        ).hasMatch(error.message);
+        if (!const {'PGRST202', '42883'}.contains(error.code) ||
+            !faltaEsteRpc) {
+          rethrow;
+        }
+        _lecturaConjuntaNoDisponible = true;
+      }
+    }
+    return Future.wait([
       _traerTodo(
         (desde, hasta) => _client
             .from('vista_kardex')
@@ -343,13 +376,22 @@ class SupabaseWmsRepository implements WmsRepository {
             .order('ubicacion_id')
             .range(desde, hasta),
       ),
+    ]);
+  }
+
+  Future<WmsSnapshot> _cargarSnapshot() async {
+    // Cada vista se calcula una sola vez por lectura. El inventario conserva
+    // su contrato y la cola sigue exigiendo datos nuevos después de guardar.
+    final fuentes = await Future.wait<Object>([
+      _datosOperativos(),
       _saldosInventario(),
     ]);
+    final resultados = fuentes[0] as List<List<Map<String, dynamic>>>;
     final kardexRows = resultados[0];
     final stockRows = resultados[1];
     final loteItemsRows = resultados[2];
     final reservasRows = resultados[3];
-    final inventarioRows = resultados[4];
+    final inventarioRows = fuentes[1] as List<Map<String, dynamic>>;
     final inventarioPorItem = <String, int>{};
 
     final stockPorItem = <String, Map<String, int>>{};

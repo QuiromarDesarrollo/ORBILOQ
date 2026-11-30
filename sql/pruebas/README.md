@@ -695,3 +695,7 @@ ACL, STABLE, SECURITY DEFINER y configuración conservados; comparación complet
 de definición limitada al delta previsto. 17.498 kits y 58.722 filas fuente antes
 y después. Equivalente022 aplicado a producción dentro de esta misma corrección
 solicitada sobre el caso productivo; ver su registro para resultados y límites.
+
+### Consultas de lectura 156 · 2026-11-30
+
+Aplicada `156_optimizar_consultas_lectura.sql` en ORBILOQ-DEV. Comparación completa A/B real aprobada, Kardex102→22ms y Resumen48→33ms. Maestro Base sin opciones5005→4161ms; con todas las facetas sigue alrededor de13,7s. Lectura autenticada WMS completa y flujos reales de Producción, Bodega y Despacho comprobados. Sin cambios de datos operativos. Equivalente producción023 aplicado con guardias de entorno/definición/metadatos. Informe: `docs/consultas-rendimiento-20261130.md`.

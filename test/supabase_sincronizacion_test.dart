@@ -8,7 +8,7 @@ import 'package:orbiloq_wms/core/result.dart';
 import 'package:orbiloq_wms/core/inventario_entorno.dart';
 
 void main() {
-  final fuentes = inventarioEnPruebas ? 5 : 4;
+  final fuentes = inventarioEnPruebas ? 2 : 1;
   test('50 avisos durante una carga comparten una recarga posterior', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final cuatroConsultas = Completer<void>();
@@ -24,7 +24,7 @@ void main() {
       if (consultas == fuentes) cuatroConsultas.complete();
       await liberar.future;
       request.response.headers.contentType = ContentType.json;
-      request.response.write('[]');
+      request.response.write(_datosVacios(request));
       await request.response.close();
     });
     final client = SupabaseClient(
@@ -38,7 +38,7 @@ void main() {
       await client.dispose();
       await server.close(force: true);
     });
-    // Las cuatro fuentes deben comenzar sin esperar a que termine la primera.
+    // La lectura conjunta y el inventario empiezan sin esperarse entre sí.
     await cuatroConsultas.future.timeout(const Duration(seconds: 5));
     final pendientes = List.generate(50, (_) => repo.refrescar());
     expect(consultas, fuentes);
@@ -75,7 +75,9 @@ void main() {
         // 400 evita reintentos HTTP automáticos: verificamos la cola, no backoff.
         final falla = fallaInicial && ciclo == 0;
         request.response.statusCode = falla ? 400 : 200;
-        request.response.write(falla ? '{"message":"Error de lectura"}' : '[]');
+        request.response.write(
+          falla ? '{"message":"Error de lectura"}' : _datosVacios(request),
+        );
         await request.response.close();
       });
       final client = SupabaseClient(
@@ -131,7 +133,9 @@ void main() {
           return;
         }
         request.response.statusCode = falla ? 503 : 200;
-        request.response.write(falla ? '{"message":"Sin conexión"}' : '[]');
+        request.response.write(
+          falla ? '{"message":"Sin conexión"}' : _datosVacios(request),
+        );
         await request.response.close();
       });
       final client = SupabaseClient(
@@ -171,3 +175,8 @@ void main() {
     },
   );
 }
+
+String _datosVacios(HttpRequest request) =>
+    request.uri.path.endsWith('/rpc/wms_snapshot_lectura')
+        ? '{"version":1,"kardex":[],"stock":[],"lote_items":[],"reservas":[]}'
+        : '[]';

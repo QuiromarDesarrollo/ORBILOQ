@@ -1,0 +1,50 @@
+# Optimización de consultas · 30 de noviembre de 2026
+
+Solicitud: reducir la lentitud de producción conservando Nano y sin reiniciar.
+
+Se consultaron definiciones, estadísticas históricas, planes y actividad en los proyectos reales. Las estadísticas acumuladas desde septiembre situaban las lecturas paginadas de lotes, Kardex y Maestro entre las consultas con mayor costo. No se interpretan esos promedios históricos como una medición actual. Durante el diagnóstico, incluso una consulta mínima de estado productiva agotó la conexión y la página de conexiones mostró cero consultas bloqueadas; hay una degradación adicional del servicio, no demostrada como un único problema de SQL.
+
+## Cambio aplicado
+
+- DEV156 / producción023 conservan los datos y modifican solo definiciones de lectura.
+- Kardex calcula la última fecha positiva de despacho en la agregación existente, eliminando la subconsulta correlacionada por artículo. Mantiene columnas, fórmulas, fechas administrativas, OID, propietario, ACL y opciones de vista.
+- `masiva_consultar` agrupa los totales de kits, inventario y fechas en menos recorridos. El promedio por kit conserva la semántica de las asignaciones finalizadas, incluso ante relaciones históricas entre operaciones.
+- Maestro elimina una materialización intermedia usada una sola vez. No cambia sus filtros, facetas, columnas, paginación, métricas ni permisos.
+- `wms_snapshot_lectura()` devuelve las cuatro fuentes operativas en una llamada y calcula cada vista una sola vez. Sustituye múltiples páginas que repetían uniones y agregaciones, incluidas páginas finales vacías. Devuelve JSON completo, sin límite de filas de REST.
+- El cliente conserva la consulta independiente de saldos de inventario, la deduplicación y la barrera que exige datos posteriores a una escritura. No retiene snapshots antiguos. Solo vuelve a REST cuando el servidor confirma que falta exactamente el RPC; no duplica carga ante timeout, denegación o respuesta inválida.
+
+El RPC es STABLE, SECURITY INVOKER, exige cuenta activa y conserva RLS/permisos de las lecturas previas; PUBLIC y anon no pueden ejecutarlo. Las funciones Masiva conservan su identidad, propietario, ACL, SECURITY DEFINER y configuración anterior. No se modifica configuración global, capacidad, reinicio, políticas RLS ni datos operativos.
+
+## Verificación
+
+Ensayo real DEV en una misma transacción REPEATABLE READ, comparando JSON completo antes/después y revirtiendo la prueba:
+
+| Consulta | Antes ms | Después ms | Resultado idéntico |
+| --- | ---: | ---: | --- |
+| Kardex, 740 filas | 102,01 | 22,03 | Sí |
+| Listado sin opciones, 1.015 listas | 214,25 | 153,56 | Sí |
+| Listado con opciones | 182,58 | 197,30 | Sí |
+| Base sin opciones, 29.361 artículos | 5.004,67 | 4.161,19 | Sí |
+| Base con opciones | 13.568,22 | 13.692,74 | Sí |
+| Resumen | 48,04 | 32,68 | Sí |
+
+La mejora de Maestro con todas sus facetas no está acreditada: esa consulta continúa siendo costosa. Se descartó una reescritura más amplia porque empeoró el rendimiento local aunque sus datos coincidían.
+
+Después se instaló DEV156 persistentemente. Comprobación real con authenticated: 740 filas de Kardex, 15 de stock, 13 de lotes y 4 reservas; todos los conteos coinciden con las fuentes. La consulta conjunta y los conteos de contraste tardaron 139,27 ms. La aplicación DEV compilada cargó Producción, Bodega y Despacho; la búsqueda de OP90006 devolvió sus dos referencias y totales. Se abrió el formulario de despacho sin confirmar movimientos.
+
+96 pruebas Flutter de regresión aprobadas y análisis de los cuatro archivos Dart modificados limpio. Los 15 nuevos casos de transporte pasaron también por separado sin inventario y con inventario habilitado. Se verifican más de 1.000 filas por fuente, páginas de respaldo limitadas a 500, reintentos, errores de permisos/tiempo/formato y escritura durante lectura pendiente.
+
+Pruebas PostgreSQL reproducibles, desechables y sin red:
+
+- `node tools/test_consultas_masiva.mjs`: 15 combinaciones de Maestro, 11 vistas de resumen, filtros disyuntivos, fechas de Bogotá, operaciones vacías, metadatos, guardia de entorno, idempotencia LF/CRLF y regresiones Sector154/contador155.
+- `node tools/test_consultas_wms.mjs`: 1.501 artículos/lotes, igualdad completa de Kardex y snapshot, fechas administrativas, movimientos positivos/negativos, cuenta inactiva/anon denegados, ACL/OID/opciones preservados y parche exacto repetible con CRLF.
+
+El fixture `156_lecturas_antes.json` contiene exclusivamente definiciones de código previas, sin registros ni credenciales. Los respaldos remotos y diagnósticos quedan en `.dart_tool/consultas-20261130`, fuera de Git.
+
+## Estado de producción
+
+Producción023 fue ejecutada en el proyecto `cxrflhgnxvomcvxzugda`, operación Masiva III2026. El editor confirmó `lecturas156`, hash Kardex `08c871006959aee38fd093b338c502c8`, invocador estable y acceso autenticado/anon correcto. Los hashes previos y posteriores y la preservación de metadatos se verifican dentro de la migración, que aborta ante cualquier diferencia. No hubo escrituras operativas.
+
+Las primeras comprobaciones funcionales productivas agotaron la espera del servicio, incluso la lectura nueva aislada. Esto no demuestra una mejora de tiempos en producción y no se presenta como problema resuelto. Se publicará el cliente que aprovecha el RPC para reducir las solicitudes repetidas y se comprobará nuevamente el comportamiento servido. No se reinició ni amplió el servidor.
+
+Para revertir comportamiento ante una regresión, volver al frontend anterior y restaurar con CREATE OR REPLACE las definiciones previas del fixture; conservar propietario/ACL/opciones. El RPC de solo lectura puede permanecer sin uso. No requiere restauración de datos ni reinicio. Antes de restaurar, contrastar las definiciones actuales para no sobrescribir cambios posteriores.
