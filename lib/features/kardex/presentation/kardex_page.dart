@@ -305,7 +305,7 @@ class _KardexPageState extends ConsumerState<KardexPage> {
           esAdmin
               ? _AdminDrawer(
                 rol: rol,
-                kardex: snapshot.value?.kardex ?? const [],
+                kardex: snapshot.valueOrNull?.kardex ?? const [],
                 datosDisponibles: snapshot.hasValue,
                 pageContext: context,
               )

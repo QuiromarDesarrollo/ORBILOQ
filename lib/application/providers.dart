@@ -39,7 +39,9 @@ final wmsSnapshotProvider = StreamProvider<WmsSnapshot>(
 );
 
 final kardexProvider = Provider<List<ItemKardex>>(
-  (ref) => ref.watch(wmsSnapshotProvider).value?.kardex ?? const <ItemKardex>[],
+  (ref) =>
+      ref.watch(wmsSnapshotProvider).valueOrNull?.kardex ??
+      const <ItemKardex>[],
 );
 
 /// Causales disponibles para reportar un producto como no conforme.
