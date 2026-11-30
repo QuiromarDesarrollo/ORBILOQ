@@ -41,7 +41,14 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
   late final List<MasivaJson> _people = [...widget.people];
   String? _assignment;
   String _scope = 'todos';
-  String _action = 'registrar';
+  String _action = 'iniciar';
+  static const _newAssignment = 'sin-iniciar';
+  static const _actionLabels = {
+    'registrar': 'Registrar kits terminados',
+    'iniciar': 'Iniciar tiempo de empaque',
+    'pausar': 'Pausar tiempo',
+    'continuar': 'Continuar tiempo',
+  };
   bool _loading = false;
   bool _saving = false;
   bool _changed = false;
@@ -72,7 +79,9 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
       if (!_people.any((p) => p['id'] == person['id'])) _people.add(person);
       _person = '${person['id']}';
       _assignment = null;
+      _confirmedOwnership = null;
       _error = null;
+      _syncFlow(resetAssignment: true, resetAction: true);
     });
   }
 
@@ -83,9 +92,87 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
           .where(
             (a) =>
                 '${a['empacador_id']}' == _person &&
-                a['estado'] != 'finalizado',
+                const [
+                  'en_curso',
+                  'pausado',
+                  'pendiente',
+                ].contains(a['estado']),
           )
           .toList();
+
+  bool _hasValue(dynamic value) => value != null && '$value'.isNotEmpty;
+  bool get _hasHistory =>
+      filasMasiva(_data?['asignaciones']).isNotEmpty ||
+      _kits.any(
+        (k) =>
+            _armed(k) ||
+            _hasValue(k['empacador_id']) ||
+            _hasValue(k['asignacion_id']),
+      );
+  MasivaJson? get _currentAssignment =>
+      _assignments.where((a) => '${a['id']}' == _assignment).firstOrNull;
+  bool get _canChooseNewAssignment =>
+      !_assignments.any((a) => a['estado'] == 'en_curso') &&
+      _kits.any(
+        (k) => !_armed(k) && _mineOrFree(k) && !_hasValue(k['asignacion_id']),
+      );
+  bool get _canStartScope =>
+      _scopeKits.isNotEmpty &&
+      _scopeKits.every(
+        (k) => !_armed(k) && _mineOrFree(k) && !_hasValue(k['asignacion_id']),
+      ) &&
+      !_assignments.any((a) => a['estado'] == 'en_curso');
+  List<String> get _availableActions {
+    if (_data == null || (_person == null && _hasHistory)) return [];
+    if (_assignment == _newAssignment) return ['iniciar'];
+    final state = _currentAssignment?['estado'];
+    if (state == 'en_curso') return ['pausar', 'registrar'];
+    if (state == 'pausado' || state == 'pendiente') return ['continuar'];
+    if (_assignments.isNotEmpty) return [];
+    if (!_hasHistory) return ['iniciar'];
+    return ['registrar', if (_canStartScope) 'iniciar'];
+  }
+
+  void _syncFlow({bool resetAssignment = false, bool resetAction = false}) {
+    if (resetAssignment ||
+        (_assignment != _newAssignment &&
+            !_assignments.any((a) => '${a['id']}' == _assignment))) {
+      final running =
+          _assignments.where((a) => a['estado'] == 'en_curso').toList();
+      _assignment =
+          _assignments.length == 1
+              ? '${_assignments.single['id']}'
+              : running.length == 1
+              ? '${running.single['id']}'
+              : null;
+    }
+    if (_assignment == _newAssignment && !_canChooseNewAssignment) {
+      _assignment = null;
+    }
+    final actions = _availableActions;
+    if (actions.isNotEmpty && (resetAction || !actions.contains(_action))) {
+      _action = actions.first;
+    }
+  }
+
+  void _acceptData(MasivaJson data, {bool resetPerson = false}) {
+    _data = data;
+    _confirmedOwnership = null;
+    if (resetPerson) {
+      final owners = {
+        for (final k in _kits)
+          if (_hasValue(k['empacador_id'])) '${k['empacador_id']}',
+        for (final a in filasMasiva(data['asignaciones']))
+          if (_hasValue(a['empacador_id'])) '${a['empacador_id']}',
+      };
+      _person =
+          owners.length == 1 &&
+                  _people.any((p) => '${p['id']}' == owners.single)
+              ? owners.single
+              : null;
+    }
+    _syncFlow(resetAssignment: true, resetAction: true);
+  }
 
   @override
   void initState() {
@@ -111,11 +198,12 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
       _error = null;
       _data = null;
       _assignment = null;
+      _confirmedOwnership = null;
     });
     try {
       final data = await widget.consultar(list);
       if (!mounted) return;
-      setState(() => _data = data);
+      setState(() => _acceptData(data, resetPerson: true));
     } catch (e) {
       if (mounted) setState(() => _error = errorMasiva(e));
     } finally {
@@ -138,6 +226,10 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
           .where((k) => '${k['asignacion_id']}' == _assignment)
           .toList();
     }
+    return _scopeKits;
+  }
+
+  List<MasivaJson> get _scopeKits {
     if (_scope == 'pendientes') {
       return _kits.where((k) => !_armed(k) && _mineOrFree(k)).toList();
     }
@@ -159,6 +251,12 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
   String? get _conflict {
     if (_data == null) return 'Consulta una lista antes de registrar.';
     if (_person == null) return 'Selecciona al empacador.';
+    if (_availableActions.isEmpty) {
+      return 'Selecciona la asignación que quieres registrar.';
+    }
+    if (!_availableActions.contains(_action)) {
+      return 'Consulta nuevamente el estado de la lista.';
+    }
     if (_existing) {
       if (_assignment == null) {
         return 'Selecciona una asignación del empacador.';
@@ -207,6 +305,10 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
     }
     if (_selected.any((k) => !_mineOrFree(k))) {
       return 'El alcance incluye kits de otro empacador. Ajusta el rango o usa Solo pendientes.';
+    }
+    if (_action == 'iniciar' &&
+        _selected.any((k) => _hasValue(k['asignacion_id']))) {
+      return 'Este alcance tiene kits con tiempo registrado. Selecciona su asignación o un rango de kits sin iniciar.';
     }
     return null;
   }
@@ -262,7 +364,7 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
       });
       // No vuelve a enviar la escritura si falla la lectura posterior.
       final data = await widget.consultar(_lista.text.trim());
-      if (mounted) setState(() => _data = data);
+      if (mounted) setState(() => _acceptData(data));
     } catch (e) {
       if (mounted) setState(() => _error = errorMasiva(e));
     } finally {
@@ -334,6 +436,7 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                           (_) => setState(() {
                             _data = null;
                             _assignment = null;
+                            _confirmedOwnership = null;
                             _message = null;
                           }),
                       onSubmitted: (_) => _load(),
@@ -386,7 +489,12 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             : (v) => setState(() {
                               _person = v;
                               _assignment = null;
+                              _confirmedOwnership = null;
                               _error = null;
+                              _syncFlow(
+                                resetAssignment: true,
+                                resetAction: true,
+                              );
                             }),
                   ),
                 ),
@@ -404,39 +512,77 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                     'Pide al administrador que agregue los nombres de los empacadores.',
                   ),
                 const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: _action,
-                  decoration: _input('Qué quieres registrar'),
-                  isExpanded: true,
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'registrar',
-                      child: Text('Registrar kits terminados'),
+                if (_assignments.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('empaque-asignacion-$_person-$_assignment'),
+                    initialValue: _assignment,
+                    isExpanded: true,
+                    decoration: _input('Asignación del empacador'),
+                    items: [
+                      for (final a in _assignments)
+                        DropdownMenuItem(
+                          value: '${a['id']}',
+                          child: Text(
+                            '${a['desde'] ?? 'Inicio'}–${a['hasta'] ?? 'Fin'} · ${a['estado'] == 'en_curso'
+                                ? 'En curso'
+                                : a['estado'] == 'pausado'
+                                ? 'En pausa'
+                                : 'Pendiente de iniciar'} · ${numeroMasiva(a['segundos'])} s',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      if (_canChooseNewAssignment)
+                        const DropdownMenuItem(
+                          value: _newAssignment,
+                          child: Text('Kits sin iniciar · nuevo rango'),
+                        ),
+                    ],
+                    onChanged:
+                        _busy
+                            ? null
+                            : (v) => setState(() {
+                              _assignment = v;
+                              _confirmedOwnership = null;
+                              _error = null;
+                              if (v == _newAssignment) {
+                                _scope = 'rango';
+                                _desde.clear();
+                                _hasta.clear();
+                              }
+                              _syncFlow(resetAction: true);
+                            }),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (_availableActions.isNotEmpty)
+                  KeyedSubtree(
+                    key: const ValueKey('empaque-accion'),
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey(
+                        'empaque-accion-$_action-${_availableActions.join('-')}',
+                      ),
+                      initialValue: _action,
+                      decoration: _input('Qué quieres registrar'),
+                      isExpanded: true,
+                      items: [
+                        for (final action in _availableActions)
+                          DropdownMenuItem(
+                            value: action,
+                            child: Text(_actionLabels[action]!),
+                          ),
+                      ],
+                      onChanged:
+                          _busy
+                              ? null
+                              : (v) => setState(() {
+                                _action = v!;
+                                _confirmedOwnership = null;
+                                _error = null;
+                              }),
                     ),
-                    DropdownMenuItem(
-                      value: 'iniciar',
-                      child: Text('Iniciar tiempo de empaque'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'pausar',
-                      child: Text('Pausar tiempo'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'continuar',
-                      child: Text('Continuar tiempo'),
-                    ),
-                  ],
-                  onChanged:
-                      _busy
-                          ? null
-                          : (v) => setState(() {
-                            _action = v!;
-                            _assignment = null;
-                            _error = null;
-                          }),
-                ),
+                  ),
                 const SizedBox(height: 14),
-                if (!_existing) ...[
+                if (!_existing && _availableActions.isNotEmpty) ...[
                   DropdownButtonFormField<String>(
                     key: const ValueKey('empaque-alcance'),
                     initialValue: _scope,
@@ -461,7 +607,9 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             ? null
                             : (v) => setState(() {
                               _scope = v!;
+                              _confirmedOwnership = null;
                               _error = null;
+                              _syncFlow();
                             }),
                   ),
                   if (_scope == 'rango') ...[
@@ -478,7 +626,11 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                               FilteringTextInputFormatter.digitsOnly,
                             ],
                             decoration: _input('Desde número de persona'),
-                            onChanged: (_) => setState(() {}),
+                            onChanged:
+                                (_) => setState(() {
+                                  _confirmedOwnership = null;
+                                  _syncFlow();
+                                }),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -492,7 +644,11 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                               FilteringTextInputFormatter.digitsOnly,
                             ],
                             decoration: _input('Hasta número de persona'),
-                            onChanged: (_) => setState(() {}),
+                            onChanged:
+                                (_) => setState(() {
+                                  _confirmedOwnership = null;
+                                  _syncFlow();
+                                }),
                           ),
                         ),
                       ],
@@ -531,32 +687,7 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                         'Se corregirán los responsables anteriores y se conservará el historial.',
                       ),
                     ),
-                ] else
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(
-                      'empaque-asignacion-$_person-$_action-$_assignment',
-                    ),
-                    initialValue: _assignment,
-                    isExpanded: true,
-                    decoration: _input('Asignación del empacador'),
-                    items: [
-                      for (final a in _assignments)
-                        DropdownMenuItem(
-                          value: '${a['id']}',
-                          child: Text(
-                            '${a['desde'] ?? 'Inicio'}–${a['hasta'] ?? 'Fin'} · ${a['estado']} · ${numeroMasiva(a['segundos'])} s',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged:
-                        _busy
-                            ? null
-                            : (v) => setState(() {
-                              _assignment = v;
-                              _error = null;
-                            }),
-                  ),
+                ],
                 const SizedBox(height: 14),
                 Text(
                   '${selected.length} kits en el alcance seleccionado',

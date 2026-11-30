@@ -57,6 +57,26 @@ Severidad · pantalla/archivo · escenario · problema observado · impacto · r
 ## Primera auditoría: Producción
 Revisar entregas por escáner y manual, tarjetas de prendas, resúmenes, confirmación del lote, historial, filtros, modales y estados. Comparar con Bodega y Despacho. Preparar lista priorizada antes de ampliar el alcance. La creación de estos archivos no significa que esa auditoría ya se haya ejecutado.
 
+## Registrar empaque: acciones según la asignación (2026-11-30)
+
+La lista se consulta antes de habilitar registros. Una lista sin historial ofrece
+Iniciar tiempo de empaque por defecto. Una asignación en curso ofrece Pausar
+tiempo (predeterminado) y Registrar kits terminados; pausada o pendiente ofrece
+Continuar tiempo. Al guardar se vuelve a consultar y se recalculan las opciones.
+Si hay un solo responsable disponible se preselecciona; cuando hay varios, el
+operador elige empacador y asignación antes de decidir la acción.
+
+Se conserva el registro y la corrección confirmada del responsable de listas ya
+terminadas. En listas mixtas, Kits sin iniciar permite escoger un nuevo rango;
+el rango debe excluir kits que ya tengan asignación. No se cambia el alcance del
+servidor ni se inventa un reloj para registros históricos sin tiempo.
+
+Verificación: 13 pruebas de estados y 16 regresiones de avance/empacador, análisis
+sin incidencias y revisión independiente de capturas legibles en 390/768/1440.
+Navegador local conectado a DEV: LE158 muestra únicamente Iniciar tiempo de
+empaque por defecto, sin guardar datos. Transiciones de escritura verificadas
+con repositorio simulado; no hubo migración ni publicación en producción.
+
 ## Responsive y flujo operativo en todos los módulos
 El agente `orbiloq_responsive_flujos` revisa módulos existentes y futuros. Se invoca en cambios de pantallas e interacción y en auditorías solicitadas. Su creación no ejecuta una auditoría completa ni activa vigilancia permanente.
 
