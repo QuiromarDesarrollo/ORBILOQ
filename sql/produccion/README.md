@@ -1,5 +1,30 @@
 # Preparación del despliegue de ORBILOQ
 
+## Registrar empaque según estado — 30 de noviembre de 2026
+
+- Interfaz publicada en `https://quiromardesarrollo.github.io/ORBILOQ/`.
+  Fuente `f938d6ffe1525ce38767479599ff05a703b166b7`, publicación
+  `c2247d899c3249d93ec31e36044b5a8ecb2e6dd7`, versión
+  `20261130-registro-estados`. Compilación release correcta con Flutter 3.47.1,
+  configuración de producción `cxrflhgnxvomcvxzugda` y clave DEV excluida.
+- Lista nueva: Iniciar tiempo de empaque predeterminado; asignación en curso:
+  Pausar o Registrar kits terminados; pausada/pendiente: Continuar. La consulta
+  se renueva al guardar y se conservan responsables, rangos y correcciones de
+  lista completa. QA previa: 29 pruebas y capturas revisadas en 390/768/1440 px.
+- No requiere nueva migración. Lectura autenticada del esquema productivo
+  confirmó el contrato de consulta, iniciar/pausar/continuar y registro150;
+  `masiva153_tipo_destino` permanece instalado. Sin escrituras de datos.
+- GitHub Pages completó con éxito la ejecución
+  [46460949894](https://github.com/QuiromarDesarrollo/ORBILOQ/actions/runs/46460949894).
+  Actor y autor/committer: EstebanOsunaIng (`estebanosunaing@gmail.com`).
+- HTTP200 y comparación exacta con el commit publicado: index, bootstrap y main
+  versionados, version.json, FontManifest, CanvasKit Chromium y workers de
+  Masiva/Ciclos. Se conservaron versiones anteriores para recuperación.
+- El navegador cargó los scripts `20261130-registro-estados` y mostró el acceso
+  de producción, sin errores de consola.
+- La revisión privada del formulario en producción requiere iniciar sesión;
+  no se registraron, iniciaron ni pausaron listas reales para comprobar la web.
+
 ## Avance de validación por lista — 26 de noviembre de 2026
 
 - `018_masiva_avance_validacion_lista.sql` aplicada y verificada en producción
@@ -390,3 +415,71 @@ Nota de verificación web (actualización 20261030): Producción cargó y sincro
 Etiqueta Masiva corregida por SUPABASE_URL, sin cambios de estilo ni base de datos. Compilación release 20261103, análisis dirigido sin errores. Frontend `ab686fc`, política aprobada `7b4dd29`, ambos publicados en gh-pages. JavaScript servido idéntico al build normalizando saltos de línea. Verificación en web: Masiva muestra PRODUCCIÓN / Datos de la operación. Google Auth Platform pasó a En producción con autorización expresa; renovación Gmail todavía pendiente de completar por el titular. Ver docs/correo-entrega.md para estado exacto del correo.
 
 Cierre de pendientes: correo renovado e instalado en producción el 3 de noviembre a las 12:57 UTC, con huellas verificadas y secretos de Drive intactos. Prueba ficticia autorizada aceptada por Gmail. No hubo migraciones, cambios de inventario ni eliminación de registros en esta corrección. Política y etiqueta disponibles en el frontend 7b4dd29.
+
+### 019 · Consolidación de empaques Masiva (2026-11-30)
+
+Aplicada `019_masiva_consolidar_empaques.sql` en `cxrflhgnxvomcvxzugda`
+(QuiromarDesarrollo's Project), con autorización expresa para promover DEV 152.
+Identidad comprobada: Masiva III 2026, operación
+`3dfe3397-261f-4446-b148-657adcabb076`, activa. La instalación solo modifica
+`masiva_ejecutar(text,jsonb)`; no mueve kits ni limpia contenedores existentes.
+No requiere publicar ni recompilar el frontend.
+
+Al guardar el traslado del último kit a un contenedor existente, elimina el
+origen si no conserva otros kits. El DELETE está acotado a su ID, operación y
+lista, después de reasignar el kit y dentro de la misma transacción. La auditoría
+conserva los snapshots de origen, destino y empaque eliminado. Conserva tipos,
+reapertura, bloqueos y numeración de los demás contenedores. Los documentos
+emitidos no se reescriben: generar una nueva versión para reflejar la distribución.
+
+Ensayo local del archivo exacto (incluidos LF/CRLF e idempotencia):
+`node tools/test_masiva_consolidar_empaques.mjs`. Equivalencia exacta con la función
+probada en DEV y regresión completa aprobadas. Ver pruebas de 152.
+
+Verificación remota: `aplicado=true`; comparación de la definición completa
+antes/después confirma únicamente el delta previsto. Se conservaron OID 22417,
+propietario, ACL, SECURITY DEFINER, volatilidad y configuración. Prueba sintética
+en producción dentro de BEGIN/ROLLBACK, como `authenticated`, aprobada:
+`OK 019 PRODUCCION: 3 a 2 bultos, traslado, auditoria, reintento, tipos, cantidades y documentos; fixtures revertidos`.
+Ausencia posterior confirmada de operación, personal y empaques de prueba.
+
+La operación estaba en uso: entre lecturas hubo 8.769 kits constantes,
+309 → 310 contenedores, 9.712 → 9.728 auditorías, 371 documentos constantes y
+8.122 → 8.135 movimientos. No interpretar estos conteos globales como inmóviles:
+se observó actividad concurrente de `validar` y `embalar` y movimientos
+`validacion` entre 15:50 y 15:52 UTC. Nuestros fixtures se revirtieron y no se
+trasladaron kits operativos. No se probó una edición real desde la interfaz de
+producción; el contrato y 46 pruebas de interfaz/documentos ya fueron verificados
+para DEV 152, sin cambios de frontend en esta promoción.
+
+### 020 · Trasladar kits conservando el tipo del destino (2026-11-30)
+
+Corrección del aviso «Este contenedor utiliza otro tipo de empaque o contiene
+otros kits» al consolidar una bolsa en una caja. Aplicada y verificada
+`020_masiva_tipo_destino.sql` en `cxrflhgnxvomcvxzugda`, después de probar su
+equivalente DEV 153. La instalación solo modifica la función, sin mover kits.
+
+Un kit reabierto que pasa entre dos contenedores existentes adopta el ID y
+snapshot del destino. No cambia la categoría, dimensiones ni peso del destino ni
+los demás kits. El origen se elimina únicamente si queda vacío, como en 019.
+Se conserva el rechazo al cambiar el tipo del mismo contenedor compartido o al
+asignar por primera vez un kit a un número con otro tipo. La auditoría conserva
+la entrada original del formulario y los snapshots realmente aplicados.
+
+Ensayo local: `node tools/test_masiva_consolidar_empaques.mjs` aprobó 152/019 y
+153/020, equivalencia exacta DEV/producción, idempotencia, LF/CRLF, permisos,
+orígenes compartidos, catálogo histórico, reapertura y reintentos. Ante respuesta
+perdida, un reintento que todavía trae el tipo anterior puede exigir consultar
+de nuevo el documento/reabrir; no modifica el contenedor compartido ni duplica
+el traslado. No se amplió el contrato con identificadores de solicitud.
+
+Pruebas remotas con fixtures sintéticos, rol authenticated y BEGIN/ROLLBACK en
+DEV y producción: bolsa → caja dejando el tipo de origen en el formulario,
+reducción de tres a dos bultos, destino intacto, auditoría y versiones de
+documentos correctas; cantidades y validaciones conservadas. Resultado:
+`OK 153: bolsa a caja sin cambiar tipo manualmente; 3 a 2 bultos, traslado, auditoria, reintento, tipos, cantidades y documentos; fixtures revertidos`.
+Comparación completa de función confirmó únicamente el bloque previsto y se
+conservaron OID 22417, propietario, ACL y configuración. No quedaron operación,
+personal ni empaques de prueba. La operación siguió en uso; auditorías globales
+variaron por actividad concurrente. No se trasladaron kits operativos desde esta
+sesión ni se publicó el cambio independiente de interfaz de Registrar empaque.

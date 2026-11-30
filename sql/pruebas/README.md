@@ -568,6 +568,64 @@ Masiva 140 (aplicada y verificada en ORBILOQ-DEV el 2026-10-30): agrega `masiva_
 
 Despacho 141 (aplicada y verificada en ORBILOQ-DEV el 2026-10-30): elimina el límite de fechas del ajuste administrativo de salida para que el calendario permita días anteriores o posteriores a hoy. Aplicar `141_despacho_fecha_salida_libre.sql` después de 120. La fecha seleccionada se guarda en el despacho, sus movimientos, el historial y la lista de empaque. Se comprobó que 1999-01-15 y una fecha 30 días posterior a hoy superan la validación de fecha; la prueba utilizó un despacho inexistente y no confirmó una salida real.
 
+### 152 · Consolidar empaques y retirar el origen vacío (2026-11-30)
+
+`152_masiva_consolidar_empaques.sql` aplicada y verificada únicamente en
+ORBILOQ-DEV (`igfuafcekcpugpmsoqbe`), después de 148. Al mover el último kit a un
+contenedor existente de la misma lista, elimina el contenedor de origen que quedó
+sin kits. El traslado, la eliminación y su auditoría se guardan en una sola
+transacción. La auditoría de `embalar` conserva `empaque_anterior`,
+`empaque_actual` y el snapshot completo `empaque_eliminado` (null si no se eliminó).
+No limpia otros contenedores vacíos ni renumera los restantes. No mueve kits al
+instalar la migración. Conserva reapertura obligatoria, tipo del destino, permisos,
+bloqueos e inventario. La instalación tolera LF y CRLF del editor de Windows.
+
+Uso: reabrir el kit con motivo, seleccionar **tipo y número del destino** y pulsar
+Guardar cambios. Si quedan otros kits en el origen, se conserva ese empaque. Para
+documentos posteriores se genera una nueva versión con los empaques actuales;
+reimprimir una versión anterior mantiene su distribución histórica. ORBILOQ no
+recalcula una guía externa ni su tarifa al editar el kit.
+
+Verificación local: `node tools/test_masiva_consolidar_empaques.mjs`, usando el
+PGlite ya instalado en `.dart_tool/sql-test`. Carga migraciones reales y ejecuta
+`tests/152_masiva_consolidar_empaques_test.sql`: tres a dos bultos, origen
+compartido, último kit restante, tipo incompatible, renumeración, empaques
+históricos, reintento, aislamiento, operación cerrada, permisos, snapshots,
+cantidades, stock/créditos, documentos y rollback ante fallo posterior al DELETE.
+Repetición de la migración sin cambios de función ni permisos. Todos los fixtures
+se revierten. La comprobación de 148 que esperaba rechazar la consolidación quedó
+superada por estas pruebas de 152.
+
+Verificación remota: prueba sintética mediante el editor autenticado, rol
+`authenticated`, dentro de BEGIN/ROLLBACK. Resultado:
+`OK 152 DEV: 3 a 2 bultos, traslado, auditoria, reintento, tipos, cantidades y documentos; fixtures revertidos`.
+Función OID 20568, ACL, SECURITY DEFINER y configuración conservados. Comparación
+de la definición completa: únicamente cambió el bloque previsto. Antes/después:
+17.498 kits, 2 contenedores, 118 auditorías y 17 documentos; ningún fixture quedó
+guardado. Interfaz: 36 pruebas de widgets aprobadas y revisión de capturas en
+390/768/1440 px, con repositorio simulado, más 10 pruebas de documentos aprobadas.
+No se trasladaron kits reales ni se
+desplegó a producción. No requiere recompilar el frontend.
+
+Promoción posterior autorizada: equivalente `sql/produccion/019_masiva_consolidar_empaques.sql`
+aplicado y verificado en producción el 2026-11-30; ver su registro en el README de
+producción. El ensayo local también comprueba la equivalencia, guardia de identidad
+e idempotencia de 019 sobre la versión previa.
+
+### 153 · Tipo del contenedor de destino al trasladar (2026-11-30)
+
+`153_masiva_tipo_destino.sql` aplicada y verificada en ORBILOQ-DEV. Después de
+152, permite trasladar un kit reabierto a un contenedor existente conservando el
+tipo real del destino, aunque el formulario siga mostrando el del origen.
+No cambia el destino ni sus otros kits; el origen vacío sigue retirándose y
+auditándose. Se mantienen las protecciones para cambios del mismo contenedor
+compartido y asignaciones iniciales incompatibles. Pruebas locales:
+`tests/153_masiva_tipo_destino_test.sql`, ejecutadas por
+`node tools/test_masiva_consolidar_empaques.mjs`, con fixtures revertidos.
+Prueba remota sintética bolsa → caja aprobada sin cambiar manualmente el tipo;
+permisos y conteos DEV conservados. Equivalente de producción 020 aplicado y
+verificado en la misma fecha; ver README de producción para alcance y límites.
+
 ### 143 · Placas de Quiromar en Seguimiento (2026-10-30)
 Aplicada y verificada en ORBILOQ-DEV (`igfuafcekcpugpmsoqbe`) mediante el editor SQL autenticado. `seguimiento_placas_quiromar()` reutiliza `seguimiento_acceso()` y devuelve exclusivamente las placas de `conductor_vehiculos`; no expone documentos, conductor, kilometraje ni checklist. No modifica vehículos ni entregas.
 

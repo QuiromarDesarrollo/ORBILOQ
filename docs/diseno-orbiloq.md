@@ -77,6 +77,12 @@ Navegador local conectado a DEV: LE158 muestra únicamente Iniciar tiempo de
 empaque por defecto, sin guardar datos. Transiciones de escritura verificadas
 con repositorio simulado; no hubo migración ni publicación en producción.
 
+Promoción autorizada el 2026-11-30: publicado en producción como
+`20261130-registro-estados`, fuente `f938d6f`, web `c2247d8`, Pages46460949894
+correcto. Contrato del servidor y archivos servidos comprobados, sin migración ni
+escrituras operativas. La revisión autenticada del formulario productivo queda
+fuera de esta comprobación; ver el registro de producción.
+
 ## Responsive y flujo operativo en todos los módulos
 El agente `orbiloq_responsive_flujos` revisa módulos existentes y futuros. Se invoca en cambios de pantallas e interacción y en auditorías solicitadas. Su creación no ejecuta una auditoría completa ni activa vigilancia permanente.
 
