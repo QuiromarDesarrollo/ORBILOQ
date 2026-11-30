@@ -511,5 +511,13 @@ No se crearon fixtures ni se cambiaron datos operativos. Interfaz ya verificada
 en DEV, con 18 pruebas aprobadas y revisión visual 390/768/1440; una prueba
 opcional de un Excel externo no disponible quedó omitida.
 
-Publicación de la pantalla en curso; se documentará el resultado y la revisión
-servida al completar el despliegue.
+Pantalla publicada como `20261130-sector-listado`, fuente `6771157`, web
+`5f2d963`, Pages `46469992190` completado correctamente. Autor y publicador:
+EstebanOsunaIng (`estebanosunaing@gmail.com`). Conexión de producción comprobada
+en el build; URL efectiva y clave de DEV excluidas. Ocho archivos del sitio
+respondieron HTTP 200 y coinciden byte por byte con el commit publicado,
+incluidos JavaScript versionado, arranque, fuentes, CanvasKit y workers Excel.
+El navegador cargó la versión nueva hasta el acceso, sin errores de consola.
+No había sesión de aplicación en producción: no se comprobó allí la tabla
+autenticada. La interfaz se probó en DEV y el contrato de sus filtros, con
+listas reales y rol authenticated, directamente en producción.

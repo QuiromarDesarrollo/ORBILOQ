@@ -658,3 +658,7 @@ Excel externo. Análisis Dart sin incidencias. Revisión visual independiente en
 a producción. En el navegador local se comprobó el valor de Sector y la búsqueda,
 selección y aplicación de TRANSPORTADORA con datos reales de DEV; la columna
 señala el filtro activo y las filas muestran el sector seleccionado.
+
+Promoción posterior autorizada: equivalente `sql/produccion/021_masiva_sector_listado.sql`
+aplicado y verificado en producción el 2026-11-30; frontend publicado como
+`20261130-sector-listado`. Ver el registro de producción para evidencia y límites.
