@@ -562,3 +562,25 @@ también lo utiliza el informe Excel. La tabla local DEV se refrescó sin errore
 La comprobación productiva fue contra la consulta del servidor, sin sesión de
 aplicación para revisar visualmente la tabla de producción. No se movieron kits
 reales ni se modificaron validaciones, inventario, tiempos o documentos.
+
+### Frontend · Correcciones de Maestro y rendimiento (2026-11-30)
+
+Publicado `20261130-rendimiento`, fuente `e41cef1`, web `414b774`, Pages
+`46513058147` correcto. Autor/publicador EstebanOsunaIng
+(`estebanosunaing@gmail.com`). Consulta aplicada separada de borradores;
+exportación con operación y filtros fijos y bloqueo de teclado durante carga.
+Se reducen consultas duplicadas, se paralelizan lecturas independientes y se
+difiere Liberados hasta abrirlo. No requiere SQL ni cambia datos operativos.
+
+DEV autenticado y descargas reales verificados, incluyendo sincronización móvil
+360 px. Recorrido general:837 aprobadas,7 fallos iniciales corregidos y1 omitida
+por archivo externo. Regresión final conjunta49/49 y análisis de todos los
+archivos modificados sin incidencias. Revisión independiente26 comprobaciones.
+
+Paquete productivo correcto, DEV excluido y ocho recursos HTTP200 idénticos al
+commit. El navegador productivo cargó los scripts nuevos. La validación
+funcional posterior encontró timeout del servidor y alerta severa de memoria
+en el Nano de producción; el health PROD también agotó espera, DEV respondió.
+El usuario eligió mantener el servidor actual. La propuesta Micro al mismo
+costo se canceló y Nano quedó seleccionado. No hubo reinicio ni cambio de capacidad.
+Detalle y límites: `docs/rendimiento-20261130.md`.

@@ -92,4 +92,41 @@ funciona. Quedó registrado en la revisión independiente.
 
 ## Publicación
 
-Pendiente de finalizar las comprobaciones generales y verificar la publicación.
+Publicada `20261130-rendimiento`: fuente `e41cef1` (cambios principales `ea9a361`),
+web `414b774`, Pages `46513058147` completado correctamente. Autor de todos los
+commits y publicador: EstebanOsunaIng (`estebanosunaing@gmail.com`). La conexión
+efectiva del paquete apunta a producción y excluye URL/clave DEV. No hay
+migraciones ni escrituras de datos operativos en esta entrega.
+
+Ocho recursos HTTP200 coinciden byte por byte con el commit publicado: índice,
+arranque y JavaScript versionados, versión, fuentes, CanvasKit y ambos workers
+Excel. El navegador autenticado cargó los nuevos scripts `20261130-rendimiento`.
+
+### Incidencia detectada al verificar producción
+
+La comprobación funcional productiva quedó pendiente por respuesta degradada
+del servicio. Masiva mostró `canceling statement due to statement timeout`;
+Producción permaneció cargando y hubo un error de autenticación en consola.
+La comprobación independiente `/auth/v1/health` agotó 15 s en PROD mientras DEV
+respondió HTTP200 en 0,8 s. No se atribuye esta incidencia al nuevo frontend.
+
+Se revisó el proyecto real `cxrflhgnxvomcvxzugda`, rama main PRODUCTION.
+Observability mostró compromiso de memoria 1,77 GB con aviso SEVERE y uso
+422,82 MB en Nano (hasta0,5 GB). El intervalo mostrado empezaba antes de la
+publicación. El diagnóstico de actividad se ejecutó con BEGIN READ ONLY,
+statement_timeout5s y ROLLBACK: devolvió conexiones activas y esperas, sin
+consultar datos de clientes ni modificar registros. Estos indicadores señalan
+presión de recursos, sin demostrar por sí solos una causa única.
+
+Se preparó, sin confirmar, Nano→Micro (1 GB). La revisión de Supabase confirma
+USD9,68/mes antes/después e incrementoUSD0; advierte reinicio automático.
+Se solicitó autorización específica porque interrumpe temporalmente la base
+productiva. El usuario eligió **mantener el servidor actual**. Se cancelaron
+la confirmación y los cambios del formulario; se comprobó Nano seleccionado y
+Micro sin seleccionar. No se reinició, escaló ni modificó la infraestructura.
+
+En una comprobación posterior, el health PROD respondió HTTP200 en10,12s
+frente a0,64s de DEV, sin reinicio. La respuesta se considera intermitente:
+la aplicación continuó presentando esperas al reintentar. Esto no acredita
+la prueba funcional productiva de filtros y descargas. Esas pruebas sí se
+completaron en DEV; los archivos publicados y su carga nueva están verificados.
