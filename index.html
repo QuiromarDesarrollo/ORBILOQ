@@ -36,14 +36,24 @@
   <div id="orbiloq-overlay" role="status" aria-label="Cargando ORBILOQ" style="position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:#fff;transition:opacity .3s ease">
     <div id="orbiloq-loader" style="width:min(260px,60vw)"></div>
     <p id="orbiloq-start-status" style="font:14px Arial,sans-serif;color:#1F5C8B">Iniciando ORBILOQ…</p>
+    <button id="orbiloq-start-retry" hidden type="button" style="min-height:44px;padding:10px 24px;border:0;border-radius:10px;background:#1F5C8B;color:#fff;font:600 15px Arial,sans-serif;cursor:pointer">Recargar aplicación</button>
   </div>
   <script src="orbiloq_loader.js"></script>
   <script>
     (function () {
       var loader = OrbiloqLoader.mount(document.getElementById('orbiloq-loader'), { mode: 'orbit' });
-      var slow = setTimeout(function () {
+      var retry = document.getElementById('orbiloq-start-retry');
+      retry.addEventListener('click', function () { window.location.reload(); });
+      function showRetry() {
+        if (!document.getElementById('orbiloq-overlay')) return;
         document.getElementById('orbiloq-start-status').textContent = 'La carga está tardando. Revisa tu conexión o recarga la página.';
-      }, 45000);
+        retry.hidden = false;
+      }
+      var slow = setTimeout(showRetry, 45000);
+      window.addEventListener('orbiloq-startup-error', function () {
+        clearTimeout(slow);
+        showRetry();
+      }, { once: true });
       window.addEventListener('flutter-first-frame', function () {
         clearTimeout(slow);
         loader.destroy();
@@ -55,13 +65,13 @@
     })();
   </script>
   <!--
-    You can customize the "flutter_bootstrap.20261130-recuperacion.js" script.
+    You can customize the "flutter_bootstrap.20261130-arranque.js" script.
     This is useful to provide a custom configuration to the Flutter loader
     or to give the user feedback during the initialization process.
 
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.20261130-recuperacion.js" async></script>
+  <script src="flutter_bootstrap.20261130-arranque.js" async></script>
 </body>
 </html>
