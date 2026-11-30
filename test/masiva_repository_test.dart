@@ -23,6 +23,32 @@ class RecordingMasiva extends MasivaRepository {
 }
 
 void main() {
+  test('Reintenta una lectura cancelada y respeta los errores de acceso', () async {
+    for (final code in ['57014', '42501']) {
+      var solicitudes = 0;
+      final client = SupabaseClient(
+        'https://masiva.test', 'test-key',
+        httpClient: MockClient((request) async {
+          solicitudes++;
+          final primera = solicitudes == 1;
+          return http.Response(
+            jsonEncode(primera ? {'code': code, 'message': 'error'} : {'total': 1}),
+            primera ? 400 : 200,
+            request: request, headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      final consulta = MasivaRepository(client).consultar();
+      if (code == '42501') {
+        await expectLater(consulta, throwsA(isA<PostgrestException>()));
+        expect(solicitudes, 1);
+      } else {
+        expect((await consulta)['total'], 1);
+        expect(solicitudes, 2);
+      }
+      await client.dispose();
+    }
+  });
   test('Maestro envía filtros y paginación completos al servidor', () async {
     final requests = <MasivaJson>[];
     final client = SupabaseClient(

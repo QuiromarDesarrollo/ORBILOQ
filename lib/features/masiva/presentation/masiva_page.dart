@@ -534,6 +534,13 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
       _redraw(() {
         _loading = false;
         _masterPaging = false;
+        if (_isMaster && _masterCacheKey != _masterKey(_operationId)) {
+          // Nunca mostrar filas de la consulta anterior con filtros nuevos.
+          _data = {'operacion': _operation};
+          _masterLoadedQuery = {};
+          _selectedLists.clear();
+          _assignments = [];
+        }
         _masterCacheKey = null;
         if (paging) {
           _page = _masterLoadedPage;
@@ -998,6 +1005,8 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                               label: 'Actualizando Masiva…',
                             ),
                           )
+                        else if (_error != null && _data.isEmpty)
+                          const SizedBox.shrink()
                         else if (_operationId == null)
                           _onboarding()
                         else ...[
@@ -1016,7 +1025,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                             else
                               _toolbar(width),
                             const SizedBox(height: 18),
-                            if (_isMaster) ...[
+                            if (_isMaster && (_error == null || _data.containsKey('filas'))) ...[
                               _masterRecords(width),
                               _masterPagination(),
                               if (_section == 2 && _assignments.isNotEmpty)

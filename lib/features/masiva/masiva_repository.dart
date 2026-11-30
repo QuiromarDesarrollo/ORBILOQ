@@ -44,6 +44,24 @@ class MasivaRepository {
     return '${s.substring(0, 8)}-${s.substring(8, 12)}-${s.substring(12, 16)}-${s.substring(16, 20)}-${s.substring(20)}';
   }
 
+  // Solo lecturas. Una cancelación confirmada por el servidor permite un
+  // segundo intento. Una espera agotada en el cliente no duplica la consulta.
+  Future<dynamic> _leer(Future<dynamic> Function() consulta) async {
+    const limite = Duration(seconds: 90);
+    final reloj = Stopwatch()..start();
+    try {
+      return await consulta().timeout(limite);
+    } on PostgrestException catch (error) {
+      if (!const {'57014', 'PGRST002', 'PGRST003'}.contains(error.code)) {
+        rethrow;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final restante = limite - reloj.elapsed;
+      if (restante <= Duration.zero) rethrow;
+      return consulta().timeout(restante);
+    }
+  }
+
   Future<MasivaJson> consultar({
     String? operacion,
     String vista = 'resumen',
@@ -55,8 +73,7 @@ class MasivaRepository {
       return {'operaciones': <dynamic>[], 'filas': <dynamic>[]};
     }
     return mapaMasiva(
-      await client!
-          .rpc(
+      await _leer(() => client!.rpc(
             'masiva_consultar',
             params: {
               'p_operacion': operacion,
@@ -65,8 +82,7 @@ class MasivaRepository {
               'p_lista': lista,
               'p_pagina': pagina,
             },
-          )
-          .timeout(const Duration(seconds: 30)),
+          )),
     );
   }
 
@@ -96,8 +112,7 @@ class MasivaRepository {
       return {'filas': <dynamic>[], 'total': 0, 'opciones': {}};
     }
     return mapaMasiva(
-      await client!
-          .rpc(
+      await _leer(() => client!.rpc(
             'masiva_recepcion_consultar',
             params: {
               'p_operacion': operacion,
@@ -110,25 +125,22 @@ class MasivaRepository {
               'p_proveedor': proveedor,
               'p_pedido': pedido,
             },
-          )
-          .timeout(const Duration(seconds: 30)),
+          )),
     );
   }
 
   Future<MasivaJson> consultarPuesto(String operacion) async {
     if (client == null) return {'pedidos': []};
     return mapaMasiva(
-      await client!
-          .rpc('masiva_recepcion_puesto', params: {'p_operacion': operacion})
-          .timeout(const Duration(seconds: 30)),
+      await _leer(() => client!.rpc('masiva_recepcion_puesto', params: {'p_operacion': operacion})),
     );
   }
 
   Future<MasivaJson> consultarEmpaque(String operacion, String lista) async {
     if (client == null) throw const MasivaError('Se requiere conexión para consultar los kits.');
-    return mapaMasiva(await client!.rpc('masiva_empaque_consultar', params: {
+    return mapaMasiva(await _leer(() => client!.rpc('masiva_empaque_consultar', params: {
       'p_operacion': operacion, 'p_lista': lista.trim(),
-    }).timeout(const Duration(seconds: 30)));
+    })));
   }
 
   Future<MasivaJson> consultarHistorialRecepcion({
@@ -138,16 +150,14 @@ class MasivaRepository {
   }) async {
     if (client == null) return {'filas': <dynamic>[], 'total': 0};
     return mapaMasiva(
-      await client!
-          .rpc(
+      await _leer(() => client!.rpc(
             'masiva_recepcion_historial',
             params: {
               'p_operacion': operacion,
               'p_buscar': buscar,
               'p_pagina': pagina,
             },
-          )
-          .timeout(const Duration(seconds: 30)),
+          )),
     );
   }
 
@@ -159,8 +169,7 @@ class MasivaRepository {
   }) async {
     if (client == null) return {'filas': [], 'total': 0, 'metricas': {}};
     return mapaMasiva(
-      await client!
-          .rpc(
+      await _leer(() => client!.rpc(
             'masiva_conciliacion_consultar',
             params: {
               'p_operacion': operacion,
@@ -168,8 +177,7 @@ class MasivaRepository {
               'p_estado': estado,
               'p_pagina': pagina,
             },
-          )
-          .timeout(const Duration(seconds: 30)),
+          )),
     );
   }
 
@@ -187,8 +195,7 @@ class MasivaRepository {
   }) async {
     if (client == null) return {'filas': [], 'total': 0, 'opciones': {}};
     return mapaMasiva(
-      await client!
-          .rpc(
+      await _leer(() => client!.rpc(
             'masiva_maestro_consultar',
             params: {
               'p_operacion': operacion,
@@ -205,8 +212,7 @@ class MasivaRepository {
               'p_hasta': hasta,
               'p_incluir_opciones': incluirOpciones,
             },
-          )
-          .timeout(const Duration(seconds: 45)),
+          )),
     );
   }
 
