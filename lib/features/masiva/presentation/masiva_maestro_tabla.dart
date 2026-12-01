@@ -109,6 +109,7 @@ class MasivaMaestroTabla extends StatefulWidget {
     required this.filas,
     required this.filtros,
     required this.opciones,
+    this.cargarOpciones,
     required this.onFiltrosChanged,
     required this.onAbrir,
     this.seleccionadas = const {},
@@ -120,6 +121,7 @@ class MasivaMaestroTabla extends StatefulWidget {
   final List<Map<String, dynamic>> filas;
   final Map<String, Set<String>> filtros;
   final Map<String, List<String>> opciones;
+  final Future<List<String>> Function(String)? cargarOpciones;
   final ValueChanged<Map<String, Set<String>>> onFiltrosChanged;
   final ValueChanged<Map<String, dynamic>> onAbrir;
   final Set<String> seleccionadas;
@@ -171,12 +173,29 @@ class _MasivaMaestroTablaState extends State<MasivaMaestroTabla> {
     return '$value';
   }
 
+  String? _filtroCargando;
+
   Future<void> _filter(_Column column) async {
-    if (widget.cargando) return;
+    if (widget.cargando || _filtroCargando != null) return;
+    var opciones = widget.opciones[column.key];
+    if (opciones == null && widget.cargarOpciones != null) {
+      setState(() => _filtroCargando = column.title);
+      try {
+        opciones = await widget.cargarOpciones!(column.key);
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo cargar el filtro. Vuelve a abrirlo para reintentar.')),
+        );
+        return;
+      } finally {
+        if (mounted) setState(() => _filtroCargando = null);
+      }
+      if (!mounted) return;
+    }
     final result = await showMultiSelectFilter<String>(
       context,
       title: column.title,
-      options: widget.opciones[column.key] ?? const [],
+      options: opciones ?? const [],
       selected: widget.filtros[column.key] ?? const {},
       labelOf:
           (value) =>
@@ -374,6 +393,7 @@ class _MasivaMaestroTablaState extends State<MasivaMaestroTabla> {
                 ),
               ),
             ),
+          if (_filtroCargando != null) Text('Cargando filtro: $_filtroCargando…'),
           if (!mobile)
             const Text(
               'Desliza horizontalmente para ver todas las columnas ↔',

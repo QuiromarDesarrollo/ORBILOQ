@@ -267,6 +267,21 @@ extension _MasivaMaster on _MasivaPageState {
           ),
         ),
         MasivaMaestroTabla(
+          key: _section == 8 ? ValueKey(_masterKey(_operationId)) : null,
+          cargarOpciones: _section != 8 ? null : (columna) async {
+            final result = await _repo.consultarMaestro(
+              operacion: _operationId!,
+              vista: 'base_filtro:$columna',
+              buscar: _masterAppliedSearch,
+              filtros: _masterQueryFilters,
+              fechaTipo: _masterDateType,
+              desde: _masterDateParam(_masterFrom),
+              hasta: _masterDateParam(_masterUntil),
+            );
+            final valores = mapaMasiva(result['opciones'])[columna];
+            if (valores is! List) throw const MasivaError('No se pudieron cargar los valores del filtro.');
+            return valores.map((v) => '$v').toList();
+          },
           base: _section == 8,
           filas: _rows,
           filtros: _masterQueryFilters,

@@ -414,6 +414,7 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
                 fechaTipo: _masterDateType,
                 desde: _masterDateParam(_masterFrom),
                 hasta: _masterDateParam(_masterUntil),
+                incluirOpciones: _section != 8,
               )
               : _section == 9
               ? _repo.consultarConciliacion(

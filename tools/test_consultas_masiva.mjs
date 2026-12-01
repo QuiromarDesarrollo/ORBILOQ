@@ -46,6 +46,12 @@ try {
  await db.exec(read('sql/pruebas/tests/154_masiva_sector_listado_test.sql'));
  await db.exec(read('sql/pruebas/tests/155_masiva_contador_kits_empacados_test.sql'));
  console.log('Regresiones Sector154 y contador155 aprobadas.');
+ for (const file of ['158_base_maestra_por_columna','159_base_maestra_filtro_individual']) {
+  const sql=read('sql/pruebas/'+file+'.sql');
+  await db.exec(sql);
+  await db.exec(sql);
+ }
+ assert.deepEqual((await db.query(metaSql,[masterSig])).rows[0],before[0]);
  await db.exec(`BEGIN; SET LOCAL work_mem='2184kB'; SET LOCAL statement_timeout='120s';
  SELECT set_config('request.jwt.claim.sub','${actor}',true);
  INSERT INTO public.masiva_operaciones(id,nombre,cliente,creado_por) VALUES
@@ -111,6 +117,14 @@ try {
   const r=(await db.query(`WITH a AS MATERIALIZED(SELECT pg_temp.master_original(${args}) x),b AS MATERIALIZED(SELECT public.masiva_maestro_consultar(${args}) x) SELECT a.x=b.x AS igual,a.x->>'total' AS total FROM a,b`,p)).rows[0];
   assert.equal(r.igual,true,`Caso Maestro ${i}: ${JSON.stringify(c)}`);
   results.push({case:i,vista:c[0],total:r.total,equal:true});
+  if (c[0]==='base' && c[8]) {
+   const column=Object.keys(c[2])[0] ?? 'sector';
+   const single=[...p];
+   single[1]='base_filtro:'+column;
+   const options=(await db.query(`SELECT public.masiva_maestro_consultar(${args}) AS x`,single)).rows[0].x;
+   const full=(await db.query(`SELECT pg_temp.master_original(${args})->'opciones' AS x`,p)).rows[0].x;
+   assert.deepEqual(options,{opciones:{[column]:full[column]}});
+  }
  }
  for(const vista of (process.env.BENCH_ONLY?[]:['resumen','personal','empaques','asignaciones','inventario','listas','kits','auditoria','documentos','indicadores'])) {
   const r=(await db.query(`SELECT pg_temp.summary_original($1,$2,'',1,'')=public.masiva_consultar($1,$2,'',1,'') AS igual`,[op,vista])).rows[0];
