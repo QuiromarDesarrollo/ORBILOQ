@@ -277,8 +277,9 @@ extension _MasivaValidation on _MasivaPageState {
         !mounted ||
         _operationId != operation ||
         _kit['id'] != kitId ||
-        !_validationReadOnly)
+        !_validationReadOnly) {
       return;
+    }
     await _work('Actualizando el contenedor…', () async {
       final result = await _repo.ejecutar('cambiar_tipo_contenedor', {
         'operacion_id': operation,
