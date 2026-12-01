@@ -46,7 +46,7 @@ try {
  await db.exec(read('sql/pruebas/tests/154_masiva_sector_listado_test.sql'));
  await db.exec(read('sql/pruebas/tests/155_masiva_contador_kits_empacados_test.sql'));
  console.log('Regresiones Sector154 y contador155 aprobadas.');
- for (const file of ['158_base_maestra_por_columna','159_base_maestra_filtro_individual']) {
+ for (const file of ['158_base_maestra_por_columna','159_base_maestra_filtro_individual','160_base_maestra_pagina']) {
   const sql=read('sql/pruebas/'+file+'.sql');
   await db.exec(sql);
   await db.exec(sql);
