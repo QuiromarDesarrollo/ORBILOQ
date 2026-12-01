@@ -530,9 +530,12 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         _masterPaging = false;
         _updated = DateTime.now();
         if (_kit.isNotEmpty) {
+          final containerChanged = selectedKit?['caja_id'] != _kit['caja_id'] ||
+              selectedKit?['caja'] != _kit['caja'] ||
+              selectedKit?['empaque_id'] != _kit['empaque_id'];
           _kit = selectedKit ?? {};
-          if (_kit.isEmpty) _editingPackedKit = false;
-          if (_validationReadOnly) {
+          if (_kit['revision_abierta'] != true) _editingPackedKit = false;
+          if (_kitHasPackage && (_validationReadOnly || containerChanged)) {
             _packType = _kit['empaque_id']?.toString();
             _packNumber.text = '${_kit['caja']}';
           }

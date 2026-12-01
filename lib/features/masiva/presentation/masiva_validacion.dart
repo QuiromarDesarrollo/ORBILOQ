@@ -207,7 +207,7 @@ extension _MasivaValidation on _MasivaPageState {
       await mostrarAvisoContenido(
         context,
         Text(
-          '${_kit['nombre']} · Lista ${_kit['lista']}\nElige Ver para transferir el kit o cambiar el tipo de su contenedor. Elige Editar para modificar la validación.',
+          '${_kit['nombre']} · Lista ${_kit['lista']}\nElige Editar para cambiar el contenedor, el tipo de empaque o las cantidades validadas. Elige Ver para consultar el kit.',
         ),
         tipo: TipoAviso.informacion,
         tituloPersonalizado: 'El kit ya está empacado',
@@ -224,16 +224,12 @@ extension _MasivaValidation on _MasivaPageState {
     if (edit) {
       await _reopen();
     } else {
-      _redraw(
-        () =>
-            _scanFeedback =
-                'Kit empacado · Puedes transferirlo a otro contenedor o cambiar el tipo de su contenedor.',
-      );
+      _redraw(() => _scanFeedback = 'Kit empacado · Solo consulta.');
     }
   }
 
   Future<void> _transferPackedKit() async {
-    if (!_validationReadOnly || !_validationAvailable || _dialog) return;
+    if (!_editingPackedKit || !_validationAvailable || _dialog) return;
     final operation = _operationId;
     final kitId = _kit['id'];
     final boxId = _kit['caja_id'];
@@ -260,7 +256,7 @@ extension _MasivaValidation on _MasivaPageState {
         _operationId == operation &&
         _kit['id'] == kitId &&
         _kit['caja_id'] == boxId &&
-        _validationReadOnly;
+        _editingPackedKit;
     final rows = containers;
     if (!mounted || rows == null || !sameKit()) return;
     final byNumber = {for (final row in rows) numeroMasiva(row['numero']): row};
@@ -328,7 +324,7 @@ extension _MasivaValidation on _MasivaPageState {
   }
 
   Future<void> _changeContainerType() async {
-    if (!_validationReadOnly || !_validationAvailable || _dialog) return;
+    if (!_editingPackedKit || !_validationAvailable || _dialog) return;
     final operation = _operationId;
     final kitId = _kit['id'];
     final boxId = _kit['caja_id'];
@@ -384,7 +380,8 @@ extension _MasivaValidation on _MasivaPageState {
         !mounted ||
         _operationId != operation ||
         _kit['id'] != kitId ||
-        !_validationReadOnly) {
+        !_editingPackedKit ||
+        _kit['caja_id'] != boxId) {
       return;
     }
     await _work('Actualizando el contenedor…', () async {

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orbiloq_wms/features/masiva/masiva_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'masiva_roles_navegacion_test.dart' show mountRole;
 import 'masiva_ui_test.dart'
     show MasivaFixture, captureMasiva, captureMasivaOverlay, mount;
 
@@ -331,11 +332,18 @@ Future<void> openValidation(
   ValidacionFixture repo, {
   Size size = const Size(1440, 1100),
   bool search = true,
+  bool operario = false,
 }) async {
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(() async => tester.pumpWidget(const SizedBox.shrink()));
-  await mount(tester, size, repo);
+  if (operario) {
+    await mountRole(tester, size.width, repo, admin: false);
+    tester.view.physicalSize = size;
+    await tester.pumpAndSettle();
+  } else {
+    await mount(tester, size, repo);
+  }
   if (size.width < 1080) {
     await tester.tap(find.byTooltip('Abrir menú'));
     await tester.pumpAndSettle();
@@ -343,6 +351,33 @@ Future<void> openValidation(
   await tester.tap(find.text('Validación').first);
   await tester.pumpAndSettle();
   if (search) await searchPerson(tester);
+}
+
+Future<void> editarKit(WidgetTester tester) async {
+  await tapVisible(tester, find.text('Editar'));
+  final motive = find.byWidgetPredicate(
+    (w) =>
+        w is TextField &&
+        w.decoration?.labelText == 'Motivo de la reapertura *',
+  );
+  await tester.enterText(motive, 'Corregir el contenedor del kit');
+  await tapVisible(tester, find.widgetWithText(FilledButton, 'Reabrir kit'));
+}
+
+Future<void> guardarContenedorActual(
+  WidgetTester tester,
+  PackedValidationFixture repo,
+  int numero,
+) async {
+  final field = find.byKey(const ValueKey('masiva-validation-container'));
+  expect(tester.widget<TextField>(field).controller!.text, '$numero');
+  await tapVisible(
+    tester,
+    find.widgetWithText(FilledButton, 'Guardar cambios'),
+  );
+  expect(repo.writes.last.action, 'embalar');
+  expect(repo.writes.last.data['caja'], numero);
+  expect(repo.writes.last.data['empaque_id'], 'box2');
 }
 
 Future<void> searchPerson(WidgetTester tester) async {
@@ -735,8 +770,9 @@ void main() {
         tester,
         repo,
         size: Size(width, width < 500 ? 740 : 1000),
+        operario: true,
       );
-      await tapVisible(tester, find.text('Ver'));
+      await editarKit(tester);
       final change = find.widgetWithText(
         OutlinedButton,
         'Cambiar tipo de empaque',
@@ -752,7 +788,7 @@ void main() {
         'masiva-cambiar-tipo-contenedor-${width.toInt()}',
       );
       await tapVisible(tester, find.widgetWithText(TextButton, 'Cancelar'));
-      expect(repo.writes, isEmpty);
+      expect(repo.writes.map((w) => w.action), ['reabrir']);
       await tapVisible(tester, change);
       final submit = find.widgetWithText(
         FilledButton,
@@ -760,7 +796,7 @@ void main() {
       );
       await tapVisible(tester, submit);
       expect(find.text('Completa este campo'), findsOneWidget);
-      expect(repo.writes, isEmpty);
+      expect(repo.writes.map((w) => w.action), ['reabrir']);
       final type = find.byWidgetPredicate(
         (w) =>
             w is DropdownButtonFormField<String> &&
@@ -773,11 +809,12 @@ void main() {
         findsOneWidget,
       );
       await tapVisible(tester, submit);
-      expect(repo.writes, isEmpty);
+      expect(repo.writes.map((w) => w.action), ['reabrir']);
       await tapVisible(tester, type);
       await tapVisible(tester, find.text('Paquete grande').last);
       await tapVisible(tester, submit);
-      final write = repo.writes.single;
+      expect(repo.writes, hasLength(2));
+      final write = repo.writes.last;
       expect(write.action, 'cambiar_tipo_contenedor');
       expect(write.data, {
         'operacion_id': 'demo',
@@ -794,9 +831,10 @@ void main() {
       });
       expect(repo.containerNumber, 3);
       expect(repo.validated, 2);
-      expect(repo.reviewOpen, isFalse);
+      expect(repo.reviewOpen, isTrue);
       expect(find.byKey(const ValueKey('pack-type-kit1-box2')), findsOneWidget);
       expect(find.text('Contenedor 3 actualizado · 4 kits'), findsOneWidget);
+      await guardarContenedorActual(tester, repo, 3);
       expect(tester.takeException(), isNull);
     });
   }
@@ -809,11 +847,18 @@ void main() {
           tester,
           repo,
           size: Size(width, width < 500 ? 740 : 1000),
+          operario: true,
         );
-        await tapVisible(tester, find.text('Ver'));
+        await editarKit(tester);
         final change = find.widgetWithText(
           OutlinedButton,
           'Cambiar número de contenedor',
+        );
+        await tester.ensureVisible(change);
+        await tester.pumpAndSettle();
+        await captureMasivaOverlay(
+          tester,
+          'masiva-operario-editar-${width.toInt()}',
         );
         await tapVisible(tester, change);
         expect(
@@ -822,7 +867,7 @@ void main() {
         );
         expect(find.textContaining('7 · Paquete grande'), findsOneWidget);
         await tapVisible(tester, find.widgetWithText(TextButton, 'Cancelar'));
-        expect(repo.writes, isEmpty);
+        expect(repo.writes.map((w) => w.action), ['reabrir']);
         await tapVisible(tester, change);
         final field = find.descendant(
           of: find.byType(AlertDialog),
@@ -842,10 +887,11 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('7 · Paquete grande'), findsOneWidget);
-        expect(repo.writes, isEmpty);
+        expect(repo.writes.map((w) => w.action), ['reabrir']);
         await tester.enterText(field, '7');
         await tapVisible(tester, submit);
-        final write = repo.writes.single;
+        expect(repo.writes, hasLength(2));
+        final write = repo.writes.last;
         expect(repo.containerLists, ['88', '88']);
         expect(write.action, 'trasladar_kit_contenedor');
         expect(write.data, {
@@ -857,12 +903,13 @@ void main() {
           'request_id': isA<String>(),
         });
         expect(repo.validated, 2);
-        expect(repo.reviewOpen, isFalse);
+        expect(repo.reviewOpen, isTrue);
         expect(
           find.byKey(const ValueKey('pack-type-kit1-box2')),
           findsOneWidget,
         );
         expect(find.text('Kit transferido al contenedor 7'), findsOneWidget);
+        await guardarContenedorActual(tester, repo, 7);
         expect(tester.takeException(), isNull);
       },
     );
@@ -882,6 +929,8 @@ void main() {
         'masiva-kit-empacado-aviso-${width.toInt()}',
       );
       await tapVisible(tester, find.text('Ver'));
+      expect(find.text('Cambiar número de contenedor'), findsNothing);
+      expect(find.text('Cambiar tipo de empaque'), findsNothing);
       final sku = find.byKey(const ValueKey('masiva-sku'));
       final container = find.byKey(
         const ValueKey('masiva-validation-container'),
@@ -999,6 +1048,17 @@ void main() {
           .enabled,
       isTrue,
     );
+    for (final label in [
+      'Cambiar número de contenedor',
+      'Cambiar tipo de empaque',
+    ]) {
+      expect(
+        tester
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, label))
+            .onPressed,
+        isNotNull,
+      );
+    }
     await tapVisible(tester, find.byTooltip('Corregir cantidad con motivo'));
     final quantity = find.byWidgetPredicate(
       (w) =>
