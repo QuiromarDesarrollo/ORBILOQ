@@ -140,6 +140,8 @@ class PackedValidationFixture extends ValidacionFixture {
   bool reviewOpen;
   bool rejectPackaging = false;
   int containerNumber = 3;
+  String containerId = 'packed-box';
+  final containerLists = <String>[];
   String packageId = 'box1';
 
   @override
@@ -150,6 +152,15 @@ class PackedValidationFixture extends ValidacionFixture {
     String lista = '',
     int pagina = 1,
   }) async {
+    if (operacion != null && vista == 'contenedores_lista') {
+      containerLists.add(lista);
+      return {
+        'filas': [
+          {'id': 'packed-box', 'numero': 3, 'nombre': 'Caja mediana'},
+          {'id': 'target-box', 'numero': 7, 'nombre': 'Bolsa grande'},
+        ],
+      };
+    }
     final result = await super.consultar(
       operacion: operacion,
       vista: vista,
@@ -178,7 +189,7 @@ class PackedValidationFixture extends ValidacionFixture {
           for (final row in filasMasiva(result['filas']))
             {
               ...row,
-              'caja_id': 'packed-box',
+              'caja_id': containerId,
               'caja': containerNumber,
               'empaque_id': packageId,
               'validacion_inicio': '2026-10-27T14:30:00Z',
@@ -196,6 +207,11 @@ class PackedValidationFixture extends ValidacionFixture {
       await super.ejecutar(accion, datos);
       packageId = datos['empaque_id'] as String;
       return {'id': 'kit1', 'caja': containerNumber, 'kits_afectados': 4};
+    }
+    if (accion == 'trasladar_kit_contenedor') {
+      containerNumber = datos['caja_destino'] as int;
+      containerId = datos['caja_destino_id'] as String;
+      packageId = 'box2';
     }
     if (accion == 'reabrir') reviewOpen = true;
     if (accion == 'corregir') validated = datos['cantidad'] as int;
@@ -751,6 +767,14 @@ void main() {
             w.decoration.labelText == 'Nuevo tipo de empaque *',
       );
       await tapVisible(tester, type);
+      await tapVisible(tester, find.text('Caja mediana (actual)').last);
+      expect(
+        find.text('Selecciona un tipo de empaque diferente al actual.'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, submit);
+      expect(repo.writes, isEmpty);
+      await tapVisible(tester, type);
       await tapVisible(tester, find.text('Paquete grande').last);
       await tapVisible(tester, submit);
       final write = repo.writes.single;
@@ -775,6 +799,73 @@ void main() {
       expect(find.text('Contenedor 3 actualizado · 4 kits'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  }
+  for (final width in [320.0, 390.0, 768.0, 1440.0]) {
+    testWidgets(
+      'Trasladar solo el kit entre contenedores existentes a $width px',
+      (tester) async {
+        final repo = PackedValidationFixture();
+        await openValidation(
+          tester,
+          repo,
+          size: Size(width, width < 500 ? 740 : 1000),
+        );
+        await tapVisible(tester, find.text('Ver'));
+        final change = find.widgetWithText(
+          OutlinedButton,
+          'Cambiar número de contenedor',
+        );
+        await tapVisible(tester, change);
+        expect(
+          find.textContaining('3 · Caja mediana (actual)'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('7 · Paquete grande'), findsOneWidget);
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Cancelar'));
+        expect(repo.writes, isEmpty);
+        await tapVisible(tester, change);
+        final field = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        );
+        final submit = find.widgetWithText(FilledButton, 'Transferir kit');
+        await tester.enterText(field, '3');
+        await tapVisible(tester, submit);
+        expect(
+          find.textContaining('El kit ya está en este contenedor'),
+          findsOneWidget,
+        );
+        await tester.enterText(field, '99');
+        await tapVisible(tester, submit);
+        expect(
+          find.textContaining('Ese número no existe en esta lista'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('7 · Paquete grande'), findsOneWidget);
+        expect(repo.writes, isEmpty);
+        await tester.enterText(field, '7');
+        await tapVisible(tester, submit);
+        final write = repo.writes.single;
+        expect(repo.containerLists, ['88', '88']);
+        expect(write.action, 'trasladar_kit_contenedor');
+        expect(write.data, {
+          'operacion_id': 'demo',
+          'kit_id': 'kit1',
+          'caja_id': 'packed-box',
+          'caja_destino': 7,
+          'caja_destino_id': 'target-box',
+          'request_id': isA<String>(),
+        });
+        expect(repo.validated, 2);
+        expect(repo.reviewOpen, isFalse);
+        expect(
+          find.byKey(const ValueKey('pack-type-kit1-box2')),
+          findsOneWidget,
+        );
+        expect(find.text('Kit transferido al contenedor 7'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
   for (final width in [390.0, 768.0, 1440.0]) {
     testWidgets('Kit empacado permite ver y editar empaque a $width px', (

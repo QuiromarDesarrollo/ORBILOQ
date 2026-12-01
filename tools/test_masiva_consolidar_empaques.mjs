@@ -87,6 +87,18 @@ try {
     await db.exec(read('sql/pruebas/tests/153_masiva_tipo_destino_test.sql'));
   }
   console.log('161/028 OK: cambio conjunto, bloqueo de datos obsoletos, reintentos y preservación de validación y traslado individual.');
+  const readDefinition = async () => (await db.query("SELECT pg_get_functiondef('public.masiva_consultar(uuid,text,text,integer,text)'::regprocedure) f")).rows[0].f;
+  const originalRead = await readDefinition();
+  for (const file of ['sql/pruebas/162_masiva_trasladar_kit.sql','sql/produccion/029_masiva_trasladar_kit.sql']) {
+    await db.exec(previous);
+    await db.exec(originalRead);
+    await db.exec(read(file));
+    await db.exec(read(file));
+    assert.deepEqual(await metadata(), before);
+    await db.exec(read('sql/pruebas/tests/162_masiva_trasladar_kit_test.sql'));
+    await db.exec(read('sql/pruebas/tests/161_masiva_tipo_contenedor_test.sql'));
+  }
+  console.log('162/029 OK: dos botones, traslado entre contenedores existentes, mismo tipo bloqueado, validaciones y listas aisladas.');
 } catch (error) {
   console.error('152 ERROR:', error.message, error.where ?? '');
   process.exitCode = 1;

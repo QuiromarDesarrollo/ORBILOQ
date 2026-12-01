@@ -6,6 +6,7 @@ extension _MasivaActions on _MasivaPageState {
     String help,
     List<_Field> fields, {
     String submit = 'Guardar',
+    String? detail,
   }) async {
     if (_scanning || _scanAlert) return null;
     _dialog = true;
@@ -21,6 +22,7 @@ extension _MasivaActions on _MasivaPageState {
                 help: help,
                 fields: fields,
                 submit: submit,
+                detail: detail,
               ),
             ),
       );

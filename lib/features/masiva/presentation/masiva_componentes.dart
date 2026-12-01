@@ -1006,6 +1006,7 @@ class _Field {
     this.max,
     this.multiline = false,
     this.options,
+    this.validate,
   });
   final String key, label, initial;
   final String? hint;
@@ -1013,6 +1014,7 @@ class _Field {
   final int min;
   final int? max;
   final List<(String, String)>? options;
+  final String? Function(String)? validate;
 }
 
 class _MasivaForm extends StatefulWidget {
@@ -1021,8 +1023,10 @@ class _MasivaForm extends StatefulWidget {
     required this.help,
     required this.fields,
     required this.submit,
+    this.detail,
   });
   final String title, help, submit;
+  final String? detail;
   final List<_Field> fields;
   @override
   State<_MasivaForm> createState() => _MasivaFormState();
@@ -1070,7 +1074,7 @@ class _MasivaFormState extends State<_MasivaForm> {
     if (f.key == 'motivo' && value.length < 3) {
       return 'Describe el motivo con al menos 3 caracteres';
     }
-    return null;
+    return f.validate?.call(value);
   }
 
   @override
@@ -1102,12 +1106,17 @@ class _MasivaFormState extends State<_MasivaForm> {
                       f.options != null
                           ? DropdownButtonFormField<String>(
                             isExpanded: true,
+                            autovalidateMode:
+                                f.validate == null
+                                    ? null
+                                    : AutovalidateMode.onUserInteraction,
                             initialValue:
                                 _controllers[f.key]!.text.isEmpty
                                     ? null
                                     : _controllers[f.key]!.text,
                             decoration: InputDecoration(
                               labelText: '${f.label}${f.required ? ' *' : ''}',
+                              errorMaxLines: f.validate == null ? null : 4,
                             ),
                             items:
                                 f.options!
@@ -1127,6 +1136,10 @@ class _MasivaFormState extends State<_MasivaForm> {
                           )
                           : TextFormField(
                             controller: _controllers[f.key],
+                            autovalidateMode:
+                                f.validate == null
+                                    ? null
+                                    : AutovalidateMode.onUserInteraction,
                             maxLines: f.multiline ? 3 : 1,
                             maxLength: f.multiline ? 1000 : null,
                             keyboardType:
@@ -1136,10 +1149,12 @@ class _MasivaFormState extends State<_MasivaForm> {
                             decoration: InputDecoration(
                               labelText: '${f.label}${f.required ? ' *' : ''}',
                               hintText: f.hint,
+                              errorMaxLines: f.validate == null ? null : 4,
                             ),
                             validator: (v) => _validate(f, v),
                           ),
                 ),
+              if (widget.detail != null) Text(widget.detail!),
             ],
           ),
         ),
