@@ -192,6 +192,11 @@ class PackedValidationFixture extends ValidacionFixture {
 
   @override
   Future<MasivaJson> ejecutar(String accion, MasivaJson datos) async {
+    if (accion == 'cambiar_tipo_contenedor') {
+      await super.ejecutar(accion, datos);
+      packageId = datos['empaque_id'] as String;
+      return {'id': 'kit1', 'caja': containerNumber, 'kits_afectados': 4};
+    }
     if (accion == 'reabrir') reviewOpen = true;
     if (accion == 'corregir') validated = datos['cantidad'] as int;
     if (accion == 'embalar') {
@@ -705,6 +710,72 @@ void main() {
     },
   );
 
+  for (final width in [320.0, 390.0, 768.0, 1440.0]) {
+    testWidgets('Cambiar el tipo del contenedor completo a $width px', (
+      tester,
+    ) async {
+      final repo = PackedValidationFixture();
+      await openValidation(
+        tester,
+        repo,
+        size: Size(width, width < 500 ? 740 : 1000),
+      );
+      await tapVisible(tester, find.text('Ver'));
+      final change = find.widgetWithText(
+        OutlinedButton,
+        'Cambiar tipo de empaque',
+      );
+      await tapVisible(tester, change);
+      expect(find.textContaining('Lista 88 · Contenedor 3'), findsOneWidget);
+      expect(
+        find.textContaining('todos los kits de este contenedor'),
+        findsOneWidget,
+      );
+      await captureMasivaOverlay(
+        tester,
+        'masiva-cambiar-tipo-contenedor-${width.toInt()}',
+      );
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Cancelar'));
+      expect(repo.writes, isEmpty);
+      await tapVisible(tester, change);
+      final submit = find.widgetWithText(
+        FilledButton,
+        'Aplicar a todos los kits',
+      );
+      await tapVisible(tester, submit);
+      expect(find.text('Completa este campo'), findsOneWidget);
+      expect(repo.writes, isEmpty);
+      final type = find.byWidgetPredicate(
+        (w) =>
+            w is DropdownButtonFormField<String> &&
+            w.decoration.labelText == 'Nuevo tipo de empaque *',
+      );
+      await tapVisible(tester, type);
+      await tapVisible(tester, find.text('Paquete grande').last);
+      await tapVisible(tester, submit);
+      final write = repo.writes.single;
+      expect(write.action, 'cambiar_tipo_contenedor');
+      expect(write.data, {
+        'operacion_id': 'demo',
+        'kit_id': 'kit1',
+        'caja_id': 'packed-box',
+        'caja': 3,
+        'empaque_anterior_id': 'box1',
+        'empaque_id': 'box2',
+        'request_id': isA<String>().having(
+          (v) => v.isNotEmpty,
+          'con valor',
+          true,
+        ),
+      });
+      expect(repo.containerNumber, 3);
+      expect(repo.validated, 2);
+      expect(repo.reviewOpen, isFalse);
+      expect(find.byKey(const ValueKey('pack-type-kit1-box2')), findsOneWidget);
+      expect(find.text('Contenedor 3 actualizado · 4 kits'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
   for (final width in [390.0, 768.0, 1440.0]) {
     testWidgets('Kit empacado permite ver y editar empaque a $width px', (
       tester,

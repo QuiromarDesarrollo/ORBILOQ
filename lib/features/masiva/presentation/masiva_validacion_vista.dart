@@ -642,7 +642,7 @@ extension _MasivaValidationWorkspace on _MasivaPageState {
                 ? 'Selecciona quién empacó este kit. Al validar la primera prenda se registrará MAL EMPAQUE por no haber registrado el empaque.'
                 : 'No hay empacadores disponibles. Regístralos en Configuración para continuar.')
             : _validationReadOnly
-            ? 'Kit empacado · Solo consulta. Usa Reabrir revisión para editarlo.'
+            ? 'Kit empacado · Solo consulta. Puedes cambiar el tipo de todo el contenedor o reabrir este kit para editarlo.'
             : _editingPackedKit
             ? (_scanFeedback ??
                 'Edición abierta. Puedes corregir cantidades y cambiar el tipo o número de empaque; termina con Guardar cambios.')
@@ -943,6 +943,12 @@ extension _MasivaValidationWorkspace on _MasivaPageState {
           icon: const Icon(Icons.inventory_2_outlined, size: 17),
           label: Text(_editingPackedKit ? 'Guardar cambios' : 'Empacar'),
         ),
+        if (_validationReadOnly)
+          OutlinedButton.icon(
+            onPressed: _validationAvailable ? _changeContainerType : null,
+            icon: const Icon(Icons.inventory_2_outlined, size: 17),
+            label: const Text('Cambiar tipo de empaque'),
+          ),
         OutlinedButton.icon(
           onPressed:
               _validationCanEdit && selected && done > 0

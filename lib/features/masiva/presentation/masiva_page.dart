@@ -532,6 +532,10 @@ class _MasivaPageState extends ConsumerState<MasivaPage>
         if (_kit.isNotEmpty) {
           _kit = selectedKit ?? {};
           if (_kit.isEmpty) _editingPackedKit = false;
+          if (_validationReadOnly) {
+            _packType = _kit['empaque_id']?.toString();
+            _packNumber.text = '${_kit['caja']}';
+          }
         }
       });
       if (_section == 3 && _kit.isNotEmpty) _loadValidationKitPosition();

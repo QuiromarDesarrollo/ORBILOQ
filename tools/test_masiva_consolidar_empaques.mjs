@@ -72,6 +72,21 @@ try {
   assert.deepEqual(await metadata(), before);
   await db.exec(read('sql/pruebas/tests/153_masiva_tipo_destino_test.sql'));
   console.log('153/020 OK: destino conserva tipo y snapshot; traslado entre tipos distintos, origen compartido/exclusivo, legacy, reapertura, nuevo empaque y reintento desactualizado protegidos; idempotencia, LF/CRLF y permisos.');
+  await db.exec(`INSERT INTO public.masiva_operaciones(id,nombre,cliente,creado_por)
+    VALUES('0549d201-2e53-46c2-a8e4-ed2decb919bd','MASIVA PRUEBA III 2026','IDENTIDAD SINTETICA LOCAL','00000000-0000-0000-0000-000000000001');`);
+  let previous;
+  for (const file of ['sql/pruebas/161_masiva_tipo_contenedor.sql','sql/produccion/028_masiva_tipo_contenedor.sql']) {
+    await db.exec(definition153);
+    await db.exec(read(file));
+    await db.exec(read(file));
+    const actual = (await db.query("SELECT pg_get_functiondef('public.masiva_ejecutar(text,jsonb)'::regprocedure) f")).rows[0].f;
+    if (previous) assert.equal(actual, previous);
+    previous = actual;
+    assert.deepEqual(await metadata(), before);
+    await db.exec(read('sql/pruebas/tests/161_masiva_tipo_contenedor_test.sql'));
+    await db.exec(read('sql/pruebas/tests/153_masiva_tipo_destino_test.sql'));
+  }
+  console.log('161/028 OK: cambio conjunto, bloqueo de datos obsoletos, reintentos y preservación de validación y traslado individual.');
 } catch (error) {
   console.error('152 ERROR:', error.message, error.where ?? '');
   process.exitCode = 1;

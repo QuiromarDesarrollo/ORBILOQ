@@ -207,7 +207,7 @@ extension _MasivaValidation on _MasivaPageState {
       await mostrarAvisoContenido(
         context,
         Text(
-          '${_kit['nombre']} · Lista ${_kit['lista']}\nPuedes consultar el kit o reabrirlo para modificar las cantidades validadas y el empaque.',
+          '${_kit['nombre']} · Lista ${_kit['lista']}\nElige Ver para consultar el kit o cambiar el tipo de todo su contenedor. Elige Editar para modificar este kit.',
         ),
         tipo: TipoAviso.informacion,
         tituloPersonalizado: 'El kit ya está empacado',
@@ -227,9 +227,78 @@ extension _MasivaValidation on _MasivaPageState {
       _redraw(
         () =>
             _scanFeedback =
-                'Kit empacado · Solo consulta. Usa Reabrir revisión para editarlo.',
+                'Kit empacado · Solo consulta. Puedes cambiar el tipo de todo el contenedor o reabrir este kit para editarlo.',
       );
     }
+  }
+
+  Future<void> _changeContainerType() async {
+    if (!_validationReadOnly || !_validationAvailable || _dialog) return;
+    final operation = _operationId;
+    final kitId = _kit['id'];
+    final boxId = _kit['caja_id'];
+    final number = numeroMasiva(_kit['caja']);
+    final original = _kit['empaque_id']?.toString();
+    if (operation == null || kitId == null || boxId == null || number < 1) {
+      await mostrarAviso(
+        context,
+        'Vuelve a consultar el kit para identificar su contenedor.',
+        error: true,
+      );
+      return;
+    }
+    final alternatives = [
+      for (final p in _packages)
+        if (p['id'] != null &&
+            p['id'] != original &&
+            p['activo'] != false &&
+            p['peso_lleno'] != null)
+          ('${p['id']}', textoEmpaque(p['nombre'])),
+    ];
+    if (alternatives.isEmpty) {
+      await mostrarAviso(
+        context,
+        'No hay otro tipo de empaque disponible para este contenedor.',
+      );
+      return;
+    }
+    final current =
+        _validationPackages.where((p) => p['id'] == original).firstOrNull;
+    final currentName = textoEmpaque(
+      current?['nombre'] ?? _kit['caja_nombre'] ?? 'Sin especificar',
+    );
+    final selected = await _form(
+      'Cambiar tipo de empaque',
+      'Lista ${_kit['lista']} · Contenedor $number\nTipo actual: $currentName\nEl nuevo tipo se aplicará a todos los kits de este contenedor.',
+      [_Field('empaque_id', 'Nuevo tipo de empaque', options: alternatives)],
+      submit: 'Aplicar a todos los kits',
+    );
+    if (selected == null ||
+        !mounted ||
+        _operationId != operation ||
+        _kit['id'] != kitId ||
+        !_validationReadOnly)
+      return;
+    await _work('Actualizando el contenedor…', () async {
+      final result = await _repo.ejecutar('cambiar_tipo_contenedor', {
+        'operacion_id': operation,
+        'kit_id': kitId,
+        'caja_id': boxId,
+        'caja': number,
+        'empaque_anterior_id': original,
+        'empaque_id': selected['empaque_id'],
+        'request_id': MasivaRepository.requestId(),
+      });
+      if (!mounted) return;
+      final count = numeroMasiva(result['kits_afectados']);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Contenedor $number actualizado · $count ${count == 1 ? 'kit' : 'kits'}',
+          ),
+        ),
+      );
+    });
   }
 
   void _closeValidation({bool focus = true}) {
