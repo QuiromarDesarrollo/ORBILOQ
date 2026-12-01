@@ -211,8 +211,13 @@ Future<void> _submit(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _capture(WidgetTester tester, String label, double width) async {
-  await tester.ensureVisible(find.byType(FilledButton).last);
+Future<void> _capture(
+  WidgetTester tester,
+  String label,
+  double width, {
+  Finder? anchor,
+}) async {
+  await tester.ensureVisible(anchor ?? find.byType(FilledButton).last);
   await tester.pumpAndSettle();
   await tester.runAsync(() async {
     final scene = tester.binding.renderViews.single.debugLayer!.buildScene(
@@ -402,36 +407,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('responsables mixtos requieren elegir y recalculan la acción', (
-    tester,
-  ) async {
-    final list = _ListState(state: 'en_curso', count: 4);
-    list.assignments.first['hasta'] = 2;
-    list.assignments.add({
-      'id': 'j2',
-      'empacador_id': 'b',
-      'estado': 'pausado',
-      'desde': 3,
-      'hasta': 4,
-      'segundos': 30,
-    });
-    for (final k in list.kits.skip(2)) {
-      k['asignacion_id'] = 'j2';
-      k['empacador_id'] = 'b';
-      k['empacador'] = 'Operario B';
-    }
-    final repo = _FlowFixture()..lists['88'] = list;
-    await _mount(tester, repo, const Size(390, 800));
-    expect(_field('Qué quieres registrar'), findsNothing);
-    await _choose(tester, 'Empacador', 'Operario A');
-    expect(_actions(tester), ['pausar', 'registrar']);
-    await _choose(tester, 'Empacador', 'Operario B');
-    expect(_actions(tester), ['continuar']);
-    await _submit(tester, 'Continuar');
-    expect(repo.writes.single['empacador_id'], 'b');
-    expect(repo.writes.single['asignacion_id'], 'j2');
-    expect(tester.takeException(), isNull);
-  });
+  for (final width in [320.0, 390.0, 768.0, 1440.0]) {
+    testWidgets(
+      'muestra los responsables de la lista y permite cambiar a $width',
+      (tester) async {
+        final list = _ListState(state: 'en_curso', count: 4);
+        list.assignments.first['hasta'] = 2;
+        list.assignments.add({
+          'id': 'j2',
+          'empacador_id': 'b',
+          'estado': 'pausado',
+          'desde': 3,
+          'hasta': 4,
+          'segundos': 30,
+        });
+        for (final k in list.kits.skip(2)) {
+          k['asignacion_id'] = 'j2';
+          k['empacador_id'] = 'b';
+          k['empacador'] = 'Operario B';
+        }
+        final repo = _FlowFixture()..lists['88'] = list;
+        await _mount(
+          tester,
+          repo,
+          Size(width, 800),
+          scale: width == 390 ? 1.3 : 1,
+        );
+        final summary = find.byKey(const ValueKey('empaque-asignados'));
+        expect(
+          find.descendant(
+            of: summary,
+            matching: find.text('Empacadores asignados'),
+          ),
+          findsOneWidget,
+        );
+        for (final name in ['Operario A', 'Operario B']) {
+          expect(
+            find.descendant(of: summary, matching: find.text(name)),
+            findsOneWidget,
+          );
+        }
+        expect(
+          tester
+              .widget<DropdownButtonFormField<String>>(_field('Empacador'))
+              .initialValue,
+          'a',
+        );
+        expect(_actions(tester), ['pausar', 'registrar']);
+        expect(repo.writes, isEmpty);
+        await _capture(tester, 'asignados', width, anchor: summary);
+        await _choose(tester, 'Empacador', 'Operario B');
+        expect(_actions(tester), ['continuar']);
+        await _submit(tester, 'Continuar');
+        expect(repo.writes.single['empacador_id'], 'b');
+        expect(repo.writes.single['asignacion_id'], 'j2');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('cambiar lista recalcula estado y no conserva dueño anterior', (
     tester,
@@ -450,6 +483,16 @@ void main() {
     await tester.tap(find.text('Consultar lista'));
     await tester.pumpAndSettle();
     expect(_actions(tester), ['iniciar']);
+    expect(find.text('Pendiente por asignar'), findsOneWidget);
+    expect(find.byKey(const ValueKey('empaque-asignados')), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Iniciar empaque'),
+          )
+          .onPressed,
+      isNull,
+    );
     expect(
       tester
           .widget<DropdownButtonFormField<String>>(_field('Empacador'))
@@ -459,6 +502,47 @@ void main() {
     expect(repo.writes, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'muestra al responsable histórico inactivo de los kits, sin permitir registrar a su nombre',
+    (tester) async {
+      final list = _ListState(state: 'finalizado');
+      list.assignments.first['empacador_id'] = 'retirado';
+      for (final kit in list.kits) {
+        kit['empacador_id'] = 'retirado';
+        kit['empacador'] = 'Empacador histórico';
+      }
+      list.assignments.add({
+        'id': 'j-antigua',
+        'empacador_id': 'b',
+        'estado': 'finalizado',
+      });
+      final repo = _FlowFixture()..lists['88'] = list;
+      await _mount(tester, repo, const Size(390, 800));
+      final selector = _field('Empacador');
+      expect(
+        tester.widget<DropdownButtonFormField<String>>(selector).initialValue,
+        'retirado',
+      );
+      expect(
+        find.descendant(
+          of: selector,
+          matching: find.text('Empacador histórico'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('empaque-asignados')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Registrar terminados'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(repo.writes, isEmpty);
+    },
+  );
 
   testWidgets('error mantiene acción, asignación y UUID sin doble envío', (
     tester,

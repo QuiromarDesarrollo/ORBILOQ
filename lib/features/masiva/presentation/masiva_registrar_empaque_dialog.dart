@@ -38,6 +38,7 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
   final _hasta = TextEditingController();
   MasivaJson? _data;
   String? _person;
+  Map<String, String> _assignedPeople = {};
   late final List<MasivaJson> _people = [...widget.people];
   String? _assignment;
   String _scope = 'todos';
@@ -158,18 +159,35 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
   void _acceptData(MasivaJson data, {bool resetPerson = false}) {
     _data = data;
     _confirmedOwnership = null;
+    final activeNames = {
+      for (final p in _people) '${p['id']}': '${p['nombre']}',
+    };
+    final assigned = <String, String>{};
+    for (final kit in _kits) {
+      final id = kit['empacador_id']?.toString();
+      if (id != null && id.isNotEmpty) {
+        assigned[id] =
+            activeNames[id] ??
+            kit['empacador']?.toString() ??
+            'Empacador sin nombre';
+      }
+    }
+    for (final a in filasMasiva(data['asignaciones'])) {
+      final id = a['empacador_id']?.toString();
+      if (id != null &&
+          id.isNotEmpty &&
+          const ['en_curso', 'pausado', 'pendiente'].contains(a['estado'])) {
+        assigned.putIfAbsent(
+          id,
+          () => activeNames[id] ?? 'Empacador sin nombre',
+        );
+      }
+    }
+    _assignedPeople = assigned;
     if (resetPerson) {
-      final owners = {
-        for (final k in _kits)
-          if (_hasValue(k['empacador_id'])) '${k['empacador_id']}',
-        for (final a in filasMasiva(data['asignaciones']))
-          if (_hasValue(a['empacador_id'])) '${a['empacador_id']}',
-      };
       _person =
-          owners.length == 1 &&
-                  _people.any((p) => '${p['id']}' == owners.single)
-              ? owners.single
-              : null;
+          assigned.keys.where(activeNames.containsKey).firstOrNull ??
+          assigned.keys.firstOrNull;
     }
     _syncFlow(resetAssignment: true, resetAction: true);
   }
@@ -251,6 +269,9 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
   String? get _conflict {
     if (_data == null) return 'Consulta una lista antes de registrar.';
     if (_person == null) return 'Selecciona al empacador.';
+    if (!_people.any((p) => '${p['id']}' == _person)) {
+      return 'Selecciona un empacador activo para registrar.';
+    }
     if (_availableActions.isEmpty) {
       return 'Selecciona la asignación que quieres registrar.';
     }
@@ -454,13 +475,36 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
               if (_loading) const Center(child: WmsLoader()),
               if (_data != null) ...[
                 _box(
-                  Wrap(
-                    spacing: 24,
-                    runSpacing: 8,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Total: ${_data!['total'] ?? _kits.length} kits'),
-                      Text('Terminados: ${_data!['terminados'] ?? 0}'),
-                      Text('Pendientes: ${_data!['pendientes'] ?? 0}'),
+                      Wrap(
+                        spacing: 24,
+                        runSpacing: 8,
+                        children: [
+                          Text(
+                            'Total: ${_data!['total'] ?? _kits.length} kits',
+                          ),
+                          Text('Terminados: ${_data!['terminados'] ?? 0}'),
+                          Text('Pendientes: ${_data!['pendientes'] ?? 0}'),
+                        ],
+                      ),
+                      if (_assignedPeople.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Column(
+                            key: const ValueKey('empaque-asignados'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Empacadores asignados',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              for (final name in _assignedPeople.values)
+                                Text(name),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -472,7 +516,17 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                     initialValue: _person,
                     isExpanded: true,
                     decoration: _input('Empacador'),
+                    hint: const Text('Pendiente por asignar'),
                     items: [
+                      if (_person != null &&
+                          !_people.any((p) => '${p['id']}' == _person))
+                        DropdownMenuItem(
+                          value: _person,
+                          enabled: false,
+                          child: Text(
+                            _assignedPeople[_person] ?? 'Empacador sin nombre',
+                          ),
+                        ),
                       for (final p in _people)
                         DropdownMenuItem(
                           value: '${p['id']}',
