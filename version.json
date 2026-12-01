@@ -1,1 +1,1 @@
-{"app_name":"orbiloq_wms","version":"1.0.0","build_number":"1","package_name":"orbiloq_wms","release":"20261201-empacadores","source_revision":"52cd9b4f03b509296c41e30767cf228e419bb603","feature":"empacadores_asignados","database_changes_in_this_release":false}
+{"app_name":"orbiloq_wms","version":"1.0.0","build_number":"1","package_name":"orbiloq_wms","release":"20261201-editar-kits","source_revision":"66e1afe33f5f2b28568817b7cf0067ae5605e731","feature":"editar_contenedor_del_kit","database_changes_in_this_release":false}
