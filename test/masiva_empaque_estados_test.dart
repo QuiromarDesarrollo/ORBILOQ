@@ -84,7 +84,8 @@ class _FlowFixture {
             return (k['numero_persona'] as int) >= payload['desde'] &&
                 (k['numero_persona'] as int) <= payload['hasta'];
           }
-          if (payload['alcance'] == 'pendientes') {
+          if (payload['alcance'] == 'pendientes' ||
+              (action == 'registrar' && payload['alcance'] == 'todos')) {
             return k['armado'] == null &&
                 (k['empacador_id'] == null ||
                     k['empacador_id'] == payload['empacador_id']);
@@ -293,10 +294,16 @@ void main() {
         'Qué quieres registrar',
         'Registrar kits terminados',
       );
+      await _capture(
+        tester,
+        'registrar-pendientes',
+        width,
+        anchor: find.text('Kits por registrar para Operario A: 3'),
+      );
       await _submit(tester, 'Registrar terminados');
       expect(repo.writes.last['accion'], 'registrar');
       expect(repo.writes.last['kits_esperados'], hasLength(3));
-      expect(repo.writes.last['confirmar_responsable'], isTrue);
+      expect(repo.writes.last.containsKey('confirmar_responsable'), isFalse);
       expect(find.text('Pendientes: 0'), findsOneWidget);
       expect(_actions(tester), ['registrar']);
       expect(tester.takeException(), isNull);
@@ -592,7 +599,7 @@ void main() {
   });
 
   testWidgets(
-    'histórico finalizado no reinicia tiempo y mantiene corrección150',
+    'lista finalizada impide un nuevo registro al cambiar de empacador',
     (tester) async {
       final repo =
           _FlowFixture()..lists['88'] = _ListState(state: 'finalizado');
@@ -601,8 +608,12 @@ void main() {
       await _choose(tester, 'Empacador', 'Operario B');
       expect(_actions(tester), ['registrar']);
       expect(
-        find.byKey(const ValueKey('empaque-confirmar-responsable')),
-        findsOneWidget,
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Registrar terminados'),
+            )
+            .onPressed,
+        isNull,
       );
       expect(repo.writes, isEmpty);
       expect(tester.takeException(), isNull);

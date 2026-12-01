@@ -53,7 +53,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
   bool _loading = false;
   bool _saving = false;
   bool _changed = false;
-  String? _confirmedOwnership;
   bool get _wholeRegistration => _action == 'registrar' && _scope == 'todos';
   List<MasivaJson> get _expectedKits => [
     for (final k in _kits)
@@ -62,7 +61,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
           key: k[key],
       },
   ];
-  String get _ownershipFingerprint => jsonEncode([_person, _expectedKits]);
   String? _error;
   String? _message;
   String? _payloadFingerprint;
@@ -80,7 +78,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
       if (!_people.any((p) => p['id'] == person['id'])) _people.add(person);
       _person = '${person['id']}';
       _assignment = null;
-      _confirmedOwnership = null;
       _error = null;
       _syncFlow(resetAssignment: true, resetAction: true);
     });
@@ -158,7 +155,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
 
   void _acceptData(MasivaJson data, {bool resetPerson = false}) {
     _data = data;
-    _confirmedOwnership = null;
     final activeNames = {
       for (final p in _people) '${p['id']}': '${p['nombre']}',
     };
@@ -216,7 +212,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
       _error = null;
       _data = null;
       _assignment = null;
-      _confirmedOwnership = null;
     });
     try {
       final data = await widget.consultar(list);
@@ -244,12 +239,15 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
           .where((k) => '${k['asignacion_id']}' == _assignment)
           .toList();
     }
-    return _scopeKits;
+    return _wholeRegistration ? _pendingForPerson : _scopeKits;
   }
+
+  List<MasivaJson> get _pendingForPerson =>
+      _kits.where((k) => !_armed(k) && _mineOrFree(k)).toList();
 
   List<MasivaJson> get _scopeKits {
     if (_scope == 'pendientes') {
-      return _kits.where((k) => !_armed(k) && _mineOrFree(k)).toList();
+      return _pendingForPerson;
     }
     if (_scope == 'rango') {
       final start = int.tryParse(_desde.text);
@@ -313,13 +311,10 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
             ))) {
       return 'Los extremos del rango deben corresponder a personas de esta lista.';
     }
-    if (_selected.isEmpty) return 'No hay kits disponibles para este alcance.';
-    if (_wholeRegistration) {
-      if (_selected.any((k) => !_mineOrFree(k)) &&
-          _confirmedOwnership != _ownershipFingerprint) {
-        return 'Hay kits de otro empacador. Confirma el responsable de toda la lista antes de guardar.';
-      }
-      return null;
+    if (_selected.isEmpty) {
+      return _wholeRegistration
+          ? 'No hay kits pendientes disponibles para este empacador.'
+          : 'No hay kits disponibles para este alcance.';
     }
     if (_selected.any(_armed)) {
       return 'El alcance incluye kits ya terminados. Usa Solo pendientes o ajusta el rango.';
@@ -348,7 +343,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
       if (_existing) 'asignacion_id': _assignment,
       if (!_existing) 'alcance': _scope,
       if (_wholeRegistration) 'kits_esperados': _expectedKits,
-      if (_wholeRegistration) 'confirmar_responsable': true,
       if (!_existing && _scope == 'rango') 'desde': int.parse(_desde.text),
       if (!_existing && _scope == 'rango') 'hasta': int.parse(_hasta.text),
     };
@@ -372,9 +366,7 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
         _changed = true;
         _message =
             _action == 'registrar'
-                ? '${numeroMasiva(result['kits'])} de ${numeroMasiva(result['total_lista'])} kits registrados en esta operación. '
-                    '${result['nuevos'] == null ? '' : '${numeroMasiva(result['nuevos'])} nuevos; los demás conservan su fecha. '}'
-                    '${_wholeRegistration ? 'Toda la lista quedó a nombre del empacador seleccionado.' : 'Los kits fuera del alcance conservan su responsable.'}'
+                ? '${numeroMasiva(result['kits'])} de ${numeroMasiva(result['total_lista'])} kits registrados en esta operación.'
                 : _action == 'pausar'
                 ? 'Tiempo pausado. El tiempo acumulado se conserva.'
                 : 'Tiempo de empaque en curso.';
@@ -457,7 +449,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                           (_) => setState(() {
                             _data = null;
                             _assignment = null;
-                            _confirmedOwnership = null;
                             _message = null;
                           }),
                       onSubmitted: (_) => _load(),
@@ -543,7 +534,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             : (v) => setState(() {
                               _person = v;
                               _assignment = null;
-                              _confirmedOwnership = null;
                               _error = null;
                               _syncFlow(
                                 resetAssignment: true,
@@ -596,7 +586,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             ? null
                             : (v) => setState(() {
                               _assignment = v;
-                              _confirmedOwnership = null;
                               _error = null;
                               if (v == _newAssignment) {
                                 _scope = 'rango';
@@ -630,7 +619,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                               ? null
                               : (v) => setState(() {
                                 _action = v!;
-                                _confirmedOwnership = null;
                                 _error = null;
                               }),
                     ),
@@ -661,7 +649,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             ? null
                             : (v) => setState(() {
                               _scope = v!;
-                              _confirmedOwnership = null;
                               _error = null;
                               _syncFlow();
                             }),
@@ -682,7 +669,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             decoration: _input('Desde número de persona'),
                             onChanged:
                                 (_) => setState(() {
-                                  _confirmedOwnership = null;
                                   _syncFlow();
                                 }),
                           ),
@@ -700,7 +686,6 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                             decoration: _input('Hasta número de persona'),
                             onChanged:
                                 (_) => setState(() {
-                                  _confirmedOwnership = null;
                                   _syncFlow();
                                 }),
                           ),
@@ -713,38 +698,19 @@ class _EmpaqueState extends State<MasivaRegistrarEmpaqueDialog> {
                     _scope == 'pendientes'
                         ? 'Incluye únicamente kits sin terminar, libres o asignados a este empacador. Conserva lo ya registrado.'
                         : _wholeRegistration
-                        ? 'Toda la lista quedará a nombre del empacador seleccionado. Los kits ya terminados conservan su fecha y sus validaciones.'
+                        ? 'Se registrarán los kits pendientes de este empacador y los que estén sin asignar. Los kits ya terminados conservan su responsable y fecha.'
                         : 'Los kits terminados o de otro empacador no se sobrescriben.',
                     style: const TextStyle(
                       color: AppColors.slate600,
                       fontSize: 12,
                     ),
                   ),
-                  if (_wholeRegistration &&
-                      _person != null &&
-                      _kits.any((k) => !_mineOrFree(k)))
-                    CheckboxListTile(
-                      key: const ValueKey('empaque-confirmar-responsable'),
-                      contentPadding: EdgeInsets.zero,
-                      value: _confirmedOwnership == _ownershipFingerprint,
-                      onChanged:
-                          _busy
-                              ? null
-                              : (v) => setState(() {
-                                _confirmedOwnership =
-                                    v == true ? _ownershipFingerprint : null;
-                              }),
-                      title: Text(
-                        'Confirmo que los ${_kits.length} kits fueron empacados por ${_people.where((p) => p['id'] == _person).firstOrNull?['nombre'] ?? ''}.',
-                      ),
-                      subtitle: const Text(
-                        'Se corregirán los responsables anteriores y se conservará el historial.',
-                      ),
-                    ),
                 ],
                 const SizedBox(height: 14),
                 Text(
-                  '${selected.length} kits en el alcance seleccionado',
+                  _wholeRegistration && _person != null
+                      ? 'Kits por registrar para ${_assignedPeople[_person] ?? _people.where((p) => p['id'] == _person).firstOrNull?['nombre'] ?? ''}: ${selected.length}'
+                      : '${selected.length} kits en el alcance seleccionado',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 if (selected.isNotEmpty)

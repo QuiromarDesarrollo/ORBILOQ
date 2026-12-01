@@ -66,10 +66,9 @@ class EmpaqueFixture {
     var count = 0;
     var nuevos = 0;
     for (final k in kits) {
-      if (data['alcance'] != 'todos' &&
-          (k['armado'] != null ||
-              (k['empacador_id'] != null &&
-                  k['empacador_id'] != data['empacador_id']))) {
+      if (k['armado'] != null ||
+          (k['empacador_id'] != null &&
+              k['empacador_id'] != data['empacador_id'])) {
         continue;
       }
       if (data['alcance'] == 'rango' &&
@@ -81,7 +80,8 @@ class EmpaqueFixture {
       if (k['armado'] == null) nuevos++;
       k['armado'] ??= '2026-11-20T11:00:00Z';
       k['empacador_id'] = data['empacador_id'];
-      k['empacador'] = data['empacador_id'] == 'a' ? 'Operario A' : 'Operario B';
+      k['empacador'] =
+          data['empacador_id'] == 'a' ? 'Operario A' : 'Operario B';
     }
     return {'kits': count, 'total_lista': kits.length, 'nuevos': nuevos};
   }
@@ -156,7 +156,10 @@ void main() {
       final repo = EmpaqueFixture();
       await mountEmpaque(tester, repo, Size(width, 800));
       await choose(tester, 'empaque-persona', 'Operario A');
-      expect(find.textContaining('Confirma el responsable'), findsOneWidget);
+      expect(
+        find.text('Kits por registrar para Operario A: 3'),
+        findsOneWidget,
+      );
       await choose(tester, 'empaque-alcance', 'Solo pendientes');
       expect(find.text('3 kits en el alcance seleccionado'), findsOneWidget);
       await submit(tester);
@@ -172,26 +175,43 @@ void main() {
   }
   for (final width in [320.0, 390.0, 768.0, 1440.0]) {
     testWidgets(
-      'lista completa confirma propietario y conserva fechas a $width',
+      'lista completa preserva kits terminados y pendientes ajenos a $width',
       (tester) async {
         final repo = EmpaqueFixture();
+        repo.kits.first.addAll({
+          'empacador_id': 'b',
+          'empacador': 'Operario B',
+        });
+        final terminado = {...repo.kits.first};
+        final pendienteAjeno = {...repo.kits[3]};
         await mountEmpaque(tester, repo, Size(width, 800));
         await choose(tester, 'empaque-persona', 'Operario A');
-        expect(repo.writes, isEmpty);
-        final confirm = find.byKey(
-          const ValueKey('empaque-confirmar-responsable'),
+        expect(
+          find.text('Kits por registrar para Operario A: 3'),
+          findsOneWidget,
         );
-        await tester.ensureVisible(confirm);
-        await tester.tap(confirm);
-        await tester.pumpAndSettle();
+        expect(find.text('Persona 1 · Terminada'), findsNothing);
+        expect(find.text('Persona 4 · Persona Cuatro'), findsNothing);
         await submit(tester);
         await tester.pumpAndSettle();
+        expect(repo.writes.single['alcance'], 'todos');
         expect(repo.writes.single['kits_esperados'], hasLength(5));
-        expect(repo.writes.single['confirmar_responsable'], isTrue);
-        expect(repo.kits.every((k) => k['empacador_id'] == 'a'), isTrue);
-        expect(repo.kits.first['armado'], '2026-11-20T10:00:00Z');
-        expect(find.textContaining('5 de 5 kits registrados'), findsOneWidget);
-        expect(find.textContaining('4 nuevos'), findsOneWidget);
+        expect(
+          repo.writes.single.containsKey('confirmar_responsable'),
+          isFalse,
+        );
+        expect(repo.kits.first, terminado);
+        expect(repo.kits[3], pendienteAjeno);
+        expect(find.textContaining('3 de 5 kits registrados'), findsOneWidget);
+        expect(find.text('Pendientes: 1'), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Registrar terminados'),
+              )
+              .onPressed,
+          isNull,
+        );
         expect(tester.takeException(), isNull);
       },
     );
