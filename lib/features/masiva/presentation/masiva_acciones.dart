@@ -506,16 +506,21 @@ extension _MasivaActions on _MasivaPageState {
   Future<void> _elegirYDescargarPdf(List<String> listas, String tipo) async {
     if (listas.isEmpty) return;
     final operacion = _operationId;
-    final vista = await seleccionarVistaPdfMasiva(context);
+    final vista = await seleccionarVistaPdfMasiva(
+      context,
+      esLista: tipo == 'lista',
+    );
     if (!mounted || vista == null || operacion != _operationId) return;
     await _work('Preparando la descarga…', () async {
       final snapshots = <MasivaJson>[];
-      final omitidas = <String>[];
-      final sinContenido =
-          vista == VistaPdfMasiva.pendientes
-              ? 'Sin prendas pendientes para descargar.'
-              : 'Sin kits completos para descargar.';
-      for (final lista in listas) {
+      final omitidas = <String, List<String>>{};
+      final sinContenido = switch (vista) {
+        VistaPdfMasiva.completos => 'Sin kits completos para descargar.',
+        VistaPdfMasiva.pendientes => 'Sin prendas pendientes para descargar.',
+        VistaPdfMasiva.nuevos =>
+          'Todos los kits completos ya tienen lista de empaque.',
+      };
+      for (final (indice, lista) in listas.indexed) {
         try {
           final doc = await _repo.ejecutar('documento', {
             'operacion_id': operacion,
@@ -532,25 +537,29 @@ extension _MasivaActions on _MasivaPageState {
           snapshots.add(snapshot);
         } catch (e) {
           final mensaje = errorMasiva(e);
-          if (mensaje != sinContenido) {
+          final sinKitsListos =
+              vista == VistaPdfMasiva.nuevos &&
+              mensaje == 'Sin kits completos para descargar.';
+          if (mensaje != sinContenido && !sinKitsListos) {
             throw MasivaError(
               'Lista $lista: $mensaje${snapshots.isEmpty ? '' : '\nLas versiones ya generadas se conservan en Listas y documentos.'}',
             );
           }
-          omitidas.add(lista);
+          omitidas.putIfAbsent(mensaje, () => []).add(lista);
         }
-        _redraw(
-          () =>
-              _progress = (snapshots.length + omitidas.length) / listas.length,
+        _redraw(() => _progress = (indice + 1) / listas.length);
+      }
+      final detalleOmitidas = omitidas.entries
+          .map((grupo) => 'Listas ${grupo.value.join(', ')}: ${grupo.key}')
+          .join('\n');
+      if (snapshots.isEmpty) {
+        throw MasivaError(
+          omitidas.length == 1 ? omitidas.keys.single : detalleOmitidas,
         );
       }
-      if (snapshots.isEmpty) throw MasivaError(sinContenido);
       await _descargarVistaPdf(snapshots, tipo, vista);
       if (mounted && omitidas.isNotEmpty) {
-        await mostrarAviso(
-          context,
-          'Listas omitidas (${omitidas.join(', ')}). $sinContenido',
-        );
+        await mostrarAviso(context, detalleOmitidas);
       }
     });
   }
@@ -572,12 +581,14 @@ extension _MasivaActions on _MasivaPageState {
               snapshots.single,
             ).replaceFirst(RegExp(r'\.pdf$'), '')
             : 'Masiva ${snapshots.length} listas';
-    final etiqueta =
-        vista == VistaPdfMasiva.pendientes
-            ? 'Pendientes'
-            : rotulos
-            ? 'Rótulos'
-            : 'Lista parcial';
+    final etiqueta = switch (vista) {
+      VistaPdfMasiva.nuevos =>
+        snapshots.length == 1
+            ? 'Kits nuevos v${snapshots.single['version']}'
+            : 'Kits nuevos',
+      VistaPdfMasiva.pendientes => 'Pendientes',
+      VistaPdfMasiva.completos => rotulos ? 'Rótulos' : 'Lista parcial',
+    };
     await descargarPdf(bytes, '$base - $etiqueta.pdf');
   }
 

@@ -6,6 +6,17 @@ import 'package:orbiloq_wms/features/masiva/masiva_documentos.dart';
 import 'package:orbiloq_wms/features/masiva/presentation/masiva_selector_pdf.dart';
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final font =
+        FontLoader('Roboto')
+          ..addFont(rootBundle.load('assets/fonts/LiberationSans-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/LiberationSans-Bold.ttf'));
+    await font.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+  });
   for (final size in [
     const Size(320, 568),
     const Size(768, 390),
@@ -27,7 +38,10 @@ void main() {
                   body: TextButton(
                     onPressed:
                         () async => resultados.add(
-                          await seleccionarVistaPdfMasiva(context),
+                          await seleccionarVistaPdfMasiva(
+                            context,
+                            esLista: true,
+                          ),
                         ),
                     child: const Text('Generar lista'),
                   ),
@@ -37,6 +51,7 @@ void main() {
       );
       for (final etiqueta in [
         'Descargar lista parcial',
+        'Descargar solo kits nuevos',
         'Descargar pendiente',
         'Cancelar',
         'Escape',
@@ -58,6 +73,7 @@ void main() {
       }
       expect(resultados, [
         VistaPdfMasiva.completos,
+        VistaPdfMasiva.nuevos,
         VistaPdfMasiva.pendientes,
         null,
         null,

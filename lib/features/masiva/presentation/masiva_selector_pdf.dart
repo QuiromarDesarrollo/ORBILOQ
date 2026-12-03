@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../shared/widgets/wms_alert.dart';
 import '../masiva_documentos.dart';
 
-Future<VistaPdfMasiva?> seleccionarVistaPdfMasiva(BuildContext context) async {
+Future<VistaPdfMasiva?> seleccionarVistaPdfMasiva(
+  BuildContext context, {
+  required bool esLista,
+}) async {
   VistaPdfMasiva? seleccion;
   await mostrarAvisoContenido(
     context,
@@ -18,16 +21,26 @@ Future<VistaPdfMasiva?> seleccionarVistaPdfMasiva(BuildContext context) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'La lista parcial incluye solo los kits completos. '
-              'El pendiente muestra las prendas que faltan por validar.',
+            Text(
+              esLista
+                  ? 'La lista parcial incluye todos los kits completos. Los kits nuevos son los completos que aún no aparecen en una lista emitida.'
+                  : 'Los rótulos incluyen los kits completos. El pendiente muestra las prendas que faltan por validar.',
             ),
+
             const SizedBox(height: 16),
             FilledButton.icon(
               icon: const Icon(Icons.download_outlined),
               label: const Text('Descargar lista parcial'),
               onPressed: () => elegir(VistaPdfMasiva.completos),
             ),
+            if (esLista) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('Descargar solo kits nuevos'),
+                onPressed: () => elegir(VistaPdfMasiva.nuevos),
+              ),
+            ],
             const SizedBox(height: 8),
             OutlinedButton.icon(
               icon: const Icon(Icons.download_outlined),

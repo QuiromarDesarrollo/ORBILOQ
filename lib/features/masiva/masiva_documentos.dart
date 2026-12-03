@@ -18,7 +18,7 @@ Future<Uint8List> generarListaMasiva(Map<String, dynamic> snapshot) async {
   return _generarListaReferencia(_Datos(snapshot, logos: logos));
 }
 
-enum VistaPdfMasiva { completos, pendientes }
+enum VistaPdfMasiva { completos, nuevos, pendientes }
 
 /// Genera una descarga filtrada sin alterar el snapshot de la emisión.
 Future<Uint8List> generarDescargaMasiva(

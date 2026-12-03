@@ -435,6 +435,14 @@ class _SinPendientesFixture extends MasivaFixture {
   Future<MasivaJson> ejecutar(String accion, MasivaJson datos) async {
     if (accion != 'documento') return super.ejecutar(accion, datos);
     emisiones.add(datos);
+    if (datos['vista_pdf'] == 'nuevos') {
+      if (datos['lista'] == '88') {
+        throw const MasivaError('Sin kits completos para descargar.');
+      }
+      throw const MasivaError(
+        'Todos los kits completos ya tienen lista de empaque.',
+      );
+    }
     throw const MasivaError('Sin prendas pendientes para descargar.');
   }
 }
@@ -652,42 +660,61 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets(
-    'El maestro emite solo después de elegir y conserva la selección',
-    (tester) async {
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final repo = _SinPendientesFixture();
-      await mount(tester, const Size(1440, 1000), repo);
-      await tester.tap(find.text('Listado maestro').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('maestro-select-88')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Generar lista (1)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancelar'));
-      await tester.pumpAndSettle();
-      expect(repo.emisiones, isEmpty);
+  testWidgets('El maestro emite solo después de elegir y conserva la selección', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = _SinPendientesFixture();
+    await mount(tester, const Size(1440, 1000), repo);
+    await tester.tap(find.text('Listado maestro').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('maestro-select-88')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generar lista (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(repo.emisiones, isEmpty);
 
-      await tester.tap(find.text('Rótulos (1 listas)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Descargar pendiente'));
-      for (var frame = 0; frame < 8; frame++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      final emision = repo.emisiones.single;
-      expect(emision['lista'], '88');
-      expect(emision['tipo'], 'rotulo');
-      expect(emision['vista_pdf'], 'pendientes');
-      expect(
-        find.text('Sin prendas pendientes para descargar.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Cerrar aviso').last);
-      await tester.pumpAndSettle();
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+    await tester.tap(find.text('Rótulos (1 listas)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Descargar solo kits nuevos'), findsNothing);
+    await tester.tap(find.text('Descargar pendiente'));
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final emision = repo.emisiones.single;
+    expect(emision['lista'], '88');
+    expect(emision['tipo'], 'rotulo');
+    expect(emision['vista_pdf'], 'pendientes');
+    expect(find.text('Sin prendas pendientes para descargar.'), findsOneWidget);
+    await tester.tap(find.text('Cerrar aviso').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('maestro-select-89')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generar listas (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descargar solo kits nuevos'));
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final nuevas = repo.emisiones.skip(1).toList();
+    expect(nuevas.map((e) => e['lista']), ['88', '89']);
+    expect(
+      nuevas.every((e) => e['vista_pdf'] == 'nuevos' && e['tipo'] == 'lista'),
+      isTrue,
+    );
+    expect(
+      find.text(
+        'Listas 88: Sin kits completos para descargar.\nListas 89: Todos los kits completos ya tienen lista de empaque.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cerrar aviso').last);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('Listado maestro consulta filtros y búsqueda en servidor', (
     tester,
