@@ -428,6 +428,17 @@ class MasivaFixture extends MasivaRepository {
   }
 }
 
+class _SinPendientesFixture extends MasivaFixture {
+  final emisiones = <MasivaJson>[];
+
+  @override
+  Future<MasivaJson> ejecutar(String accion, MasivaJson datos) async {
+    if (accion != 'documento') return super.ejecutar(accion, datos);
+    emisiones.add(datos);
+    throw const MasivaError('Sin prendas pendientes para descargar.');
+  }
+}
+
 class _ExcelPickerFixture extends FilePicker {
   Uint8List? archivo;
   String? nombre;
@@ -640,6 +651,43 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'El maestro emite solo después de elegir y conserva la selección',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = _SinPendientesFixture();
+      await mount(tester, const Size(1440, 1000), repo);
+      await tester.tap(find.text('Listado maestro').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('maestro-select-88')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Generar lista (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(repo.emisiones, isEmpty);
+
+      await tester.tap(find.text('Rótulos (1 listas)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Descargar pendiente'));
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final emision = repo.emisiones.single;
+      expect(emision['lista'], '88');
+      expect(emision['tipo'], 'rotulo');
+      expect(emision['vista_pdf'], 'pendientes');
+      expect(
+        find.text('Sin prendas pendientes para descargar.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cerrar aviso').last);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('Listado maestro consulta filtros y búsqueda en servidor', (
     tester,

@@ -499,72 +499,13 @@ extension _MasivaMaster on _MasivaPageState {
         ], nombre: 'Plantilla_base_distribucion');
       });
 
-  Future<void> _masterLabels() => _work(
-    'Generando rótulos de las listas seleccionadas…',
-    () async {
-      final snapshots = <MasivaJson>[];
-      final lists =
-          _selectedLists.toList()..sort(
-            (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
-          );
-      for (final list in lists) {
-        try {
-          final result = await _repo.ejecutar('documento', {
-            'operacion_id': _operationId,
-            'lista': list,
-            'tipo': 'rotulo',
-          });
-          snapshots.add(mapaMasiva(result['snapshot']));
-          _redraw(() => _progress = snapshots.length / lists.length);
-        } catch (e) {
-          throw MasivaError(
-            'Lista $list: ${errorMasiva(e)}${snapshots.isEmpty ? '' : '\nLas ${snapshots.length} versiones ya generadas se conservan en Listas y documentos.'}',
-          );
-        }
-      }
-      await descargarPdf(
-        await generarRotulosMasivosMasiva(snapshots),
-        'Rotulos_masiva_${lists.length}_listas.pdf',
-      );
-    },
-  );
+  Future<void> _masterLabels() => _descargarSeleccion('rotulo');
 
-  Future<void> _masterLists() => _work(
-    'Generando listas de empaque seleccionadas…',
-    () async {
-      final snapshots = <MasivaJson>[];
-      final lists =
-          _selectedLists.toList()..sort(
-            (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
-          );
-      if (lists.isEmpty) {
-        throw const MasivaError('Selecciona al menos una lista de empaque.');
-      }
-      for (final list in lists) {
-        try {
-          final result = await _repo.ejecutar('documento', {
-            'operacion_id': _operationId,
-            'lista': list,
-            'tipo': 'lista',
-          });
-          snapshots.add(mapaMasiva(result['snapshot']));
-          _redraw(() => _progress = snapshots.length / lists.length);
-        } catch (e) {
-          throw MasivaError(
-            'Lista $list: ${errorMasiva(e)}${snapshots.isEmpty ? '' : '\nLas ${snapshots.length} versiones ya generadas se conservan en Listas y documentos.'}',
-          );
-        }
-      }
-      final pdf =
-          snapshots.length == 1
-              ? await generarListaMasiva(snapshots.single)
-              : await generarListasMasivasMasiva(snapshots);
-      final filename =
-          snapshots.length == 1
-              ? nombreArchivoListaMasiva(snapshots.single)
-              : 'Listas_de_empaque_masiva_${lists.length}_listas.pdf';
-      await descargarPdf(pdf, filename);
-      _redraw(() => _selectedLists.clear());
-    },
-  );
+  Future<void> _masterLists() => _descargarSeleccion('lista');
+
+  Future<void> _descargarSeleccion(String tipo) {
+    final listas = _selectedLists.toList()
+      ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
+    return _elegirYDescargarPdf(listas, tipo);
+  }
 }

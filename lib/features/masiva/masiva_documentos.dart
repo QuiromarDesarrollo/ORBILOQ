@@ -18,6 +18,69 @@ Future<Uint8List> generarListaMasiva(Map<String, dynamic> snapshot) async {
   return _generarListaReferencia(_Datos(snapshot, logos: logos));
 }
 
+enum VistaPdfMasiva { completos, pendientes }
+
+/// Genera una descarga filtrada sin alterar el snapshot de la emisión.
+Future<Uint8List> generarDescargaMasiva(
+  List<Map<String, dynamic>> snapshots, {
+  required VistaPdfMasiva vista,
+  required bool rotulos,
+}) async {
+  final pendientes = vista == VistaPdfMasiva.pendientes;
+  final titulo =
+      pendientes
+          ? 'Prendas pendientes'
+          : (rotulos ? 'Rótulos' : 'Lista de empaque');
+  final pdf = pw.Document(title: titulo, author: 'ORBILOQ');
+  final logos = await _logosDocumentos();
+  final tema = await _tema();
+  for (final snapshot in snapshots) {
+    final datos = _Datos(snapshot, logos: logos, vista: vista);
+    if (datos.kits.isEmpty) continue;
+    if (pendientes) {
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.letter.landscape,
+          theme: tema,
+          margin: const pw.EdgeInsets.all(42.5),
+          maxPages: 500,
+          header:
+              (_) => _cabeceraReferencia(datos, titulo: 'PRENDAS PENDIENTES'),
+          footer:
+              (context) => pw.Text(
+                'Lista ${datos.lista} · Página ${context.pageNumber}',
+                style: const pw.TextStyle(fontSize: 7),
+              ),
+          build:
+              (_) => [
+                pw.Text(
+                  '${datos.kits.length} kits con prendas pendientes de validar',
+                  style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 10,
+                  ),
+                ),
+                pw.SizedBox(height: 8),
+                _tablaReferencia(datos.kits, pendiente: true),
+              ],
+        ),
+      );
+    } else if (rotulos) {
+      _agregarRotulos(pdf, tema, datos);
+    } else {
+      await _agregarListaReferencia(pdf, datos, tema);
+    }
+  }
+  if (pdf.document.pdfPageList.pages.isEmpty) {
+    throw FormatException(
+      pendientes
+          ? 'No hay prendas pendientes de validar en la selección.'
+          : 'No hay kits completos con contenedor en la selección.',
+    );
+  }
+  return pdf.save();
+}
+
 /// Nombre visible de una lista individual, también al reimprimir su versión.
 String nombreArchivoListaMasiva(Map<String, dynamic> snapshot) {
   final datoLista = snapshot['lista'];
@@ -182,7 +245,10 @@ pw.Widget _marcaReferencia(
           ),
 );
 
-pw.Widget _cabeceraReferencia(_Datos d) => pw.Padding(
+pw.Widget _cabeceraReferencia(
+  _Datos d, {
+  String titulo = 'LISTA DE EMPAQUE',
+}) => pw.Padding(
   padding: const pw.EdgeInsets.only(bottom: 9),
   child: pw.Row(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -224,7 +290,7 @@ pw.Widget _cabeceraReferencia(_Datos d) => pw.Padding(
           ),
           pw.SizedBox(height: 5),
           pw.Text(
-            'LISTA DE EMPAQUE',
+            titulo,
             style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
           ),
           pw.Text(
@@ -957,7 +1023,7 @@ Future<pw.ThemeData> _tema() async => pw.ThemeData.withFont(
 );
 
 class _Datos {
-  _Datos(this.snapshot, {required this.logos}) {
+  _Datos(this.snapshot, {required this.logos, VistaPdfMasiva? vista}) {
     if (_n(snapshot['formato_version'] ?? 1) != 1) {
       throw const FormatException(
         'Esta versión del documento requiere actualizar ORBILOQ antes de reimprimir.',
@@ -966,7 +1032,8 @@ class _Datos {
     operacion = _map(snapshot['operacion']);
     final destino = _map(snapshot['lista']);
     kits = [
-      for (final k in _maps(snapshot['kits'])) {...destino, ...k},
+      for (final k in _maps(snapshot['kits']))
+        if (vista == null || _incluido(k, vista)) {...destino, ...k},
     ];
     final usados =
         kits
@@ -1073,6 +1140,18 @@ pw.Widget _imagenLogo(Uint8List bytes) {
     return pw.SvgImage(svg: source.substring(svgStart), fit: pw.BoxFit.contain);
   }
   return pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain);
+}
+
+bool _incluido(Map<String, dynamic> kit, VistaPdfMasiva vista) {
+  final articulos = _articulos(kit);
+  if (vista == VistaPdfMasiva.pendientes) {
+    return articulos.any((a) => _n(a['cantidad']) > _n(a['validado']));
+  }
+  return _s(kit['caja']).trim().isNotEmpty &&
+      articulos.isNotEmpty &&
+      articulos.every(
+        (a) => _n(a['cantidad']) > 0 && _n(a['validado']) == _n(a['cantidad']),
+      );
 }
 
 List<Map<String, dynamic>> _articulos(Map<String, dynamic> kit) =>

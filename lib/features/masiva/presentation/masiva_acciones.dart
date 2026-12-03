@@ -495,25 +495,108 @@ extension _MasivaActions on _MasivaPageState {
   Future<void> _document(String type) async {
     final v = await _form(
       type == 'lista' ? 'Generar lista de empaque' : 'Generar rótulos',
-      'Se emitirá una versión con las prendas validadas y ubicadas en un empaque. Incluirá sus pendientes en un anexo. El responsable y los logos se conservarán para reimprimirla.',
+      'Ingresa la lista de empaque para elegir qué descargar.',
       [_Field('lista', 'Lista de empaque', initial: _list.text)],
-      submit: 'Generar PDF',
+      submit: 'Continuar',
     );
     if (v == null || !mounted) return;
-    await _work('Preparando y guardando el documento…', () async {
-      final doc = await _repo.ejecutar('documento', {
-        'operacion_id': _operationId,
-        'lista': v['lista'],
-        'tipo': type,
-      });
-      await _downloadDocument(doc, type);
+    await _elegirYDescargarPdf([v['lista']!.trim()], type);
+  }
+
+  Future<void> _elegirYDescargarPdf(List<String> listas, String tipo) async {
+    if (listas.isEmpty) return;
+    final operacion = _operationId;
+    final vista = await seleccionarVistaPdfMasiva(context);
+    if (!mounted || vista == null || operacion != _operationId) return;
+    await _work('Preparando la descarga…', () async {
+      final snapshots = <MasivaJson>[];
+      final omitidas = <String>[];
+      final sinContenido =
+          vista == VistaPdfMasiva.pendientes
+              ? 'Sin prendas pendientes para descargar.'
+              : 'Sin kits completos para descargar.';
+      for (final lista in listas) {
+        try {
+          final doc = await _repo.ejecutar('documento', {
+            'operacion_id': operacion,
+            'lista': lista,
+            'tipo': tipo,
+            'vista_pdf': vista.name,
+          });
+          final snapshot = mapaMasiva(doc['snapshot']);
+          if (snapshot['vista_pdf'] != vista.name) {
+            throw const MasivaError(
+              'La base de datos necesita la actualización de descargas parciales.',
+            );
+          }
+          snapshots.add(snapshot);
+        } catch (e) {
+          final mensaje = errorMasiva(e);
+          if (mensaje != sinContenido) {
+            throw MasivaError(
+              'Lista $lista: $mensaje${snapshots.isEmpty ? '' : '\nLas versiones ya generadas se conservan en Listas y documentos.'}',
+            );
+          }
+          omitidas.add(lista);
+        }
+        _redraw(
+          () =>
+              _progress = (snapshots.length + omitidas.length) / listas.length,
+        );
+      }
+      if (snapshots.isEmpty) throw MasivaError(sinContenido);
+      await _descargarVistaPdf(snapshots, tipo, vista);
+      if (mounted && omitidas.isNotEmpty) {
+        await mostrarAviso(
+          context,
+          'Listas omitidas (${omitidas.join(', ')}). $sinContenido',
+        );
+      }
     });
+  }
+
+  Future<void> _descargarVistaPdf(
+    List<MasivaJson> snapshots,
+    String tipo,
+    VistaPdfMasiva vista,
+  ) async {
+    final rotulos = tipo == 'rotulo';
+    final bytes = await generarDescargaMasiva(
+      snapshots,
+      vista: vista,
+      rotulos: rotulos,
+    );
+    final base =
+        snapshots.length == 1
+            ? nombreArchivoListaMasiva(
+              snapshots.single,
+            ).replaceFirst(RegExp(r'\.pdf$'), '')
+            : 'Masiva ${snapshots.length} listas';
+    final etiqueta =
+        vista == VistaPdfMasiva.pendientes
+            ? 'Pendientes'
+            : rotulos
+            ? 'Rótulos'
+            : 'Lista parcial';
+    await descargarPdf(bytes, '$base - $etiqueta.pdf');
   }
 
   Future<void> _downloadDocument(MasivaJson doc, String type) async {
     final snapshot = mapaMasiva(doc['snapshot']);
     if (snapshot.isEmpty) {
       throw const MasivaError('No se encontró la versión del documento.');
+    }
+    final modo = snapshot['vista_pdf'];
+    if (modo != null) {
+      final vista =
+          VistaPdfMasiva.values.where((v) => v.name == modo).firstOrNull;
+      if (vista == null) {
+        throw const MasivaError(
+          'Actualiza ORBILOQ para reimprimir esta versión.',
+        );
+      }
+      await _descargarVistaPdf([snapshot], type, vista);
+      return;
     }
     final bytes =
         type == 'rotulo'
@@ -547,7 +630,8 @@ extension _MasivaActions on _MasivaPageState {
         if (doc == null) {
           throw const MasivaError('No se encontró el documento solicitado.');
         }
-        if (row['tipo'] == 'lista') {
+        if (row['tipo'] == 'lista' &&
+            mapaMasiva(doc['snapshot'])['vista_pdf'] != 'pendientes') {
           await _repo.ejecutar('registrar_impresion', {
             'operacion_id': _operationId,
             'documento_id': row['id'],

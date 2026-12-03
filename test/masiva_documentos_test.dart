@@ -123,6 +123,60 @@ void main() {
       reason: 'El generador no modifica el snapshot histórico.',
     );
   });
+  test(
+    'Separa completos y pendientes en lotes y contenedores compartidos',
+    () async {
+      final mixta = snapshotMasiva(kits: 3);
+      final kits = mixta['kits'] as List;
+      kits[0]['caja'] = 2;
+      kits[2]['articulos'][0]['validado'] = 1;
+      final sinEmpezar = snapshotMasiva(kits: 1);
+      final kit = (sinEmpezar['kits'] as List).single;
+      kit['caja'] = '';
+      for (final articulo in kit['articulos']) {
+        articulo['validado'] = 0;
+      }
+      final listas = [mixta, sinEmpezar];
+      final original = jsonEncode(listas);
+      for (final rotulos in [false, true]) {
+        final completos = await generarDescargaMasiva(
+          listas,
+          vista: VistaPdfMasiva.completos,
+          rotulos: rotulos,
+        );
+        expect(paginas(completos), 1);
+        final pendientes = await generarDescargaMasiva(
+          listas,
+          vista: VistaPdfMasiva.pendientes,
+          rotulos: rotulos,
+        );
+        expect(paginas(pendientes), 2);
+        expect(
+          latin1.decode(pendientes),
+          matches(RegExp(r'/MediaBox\s*\[0 0 792 612\]')),
+        );
+      }
+      expect(jsonEncode(listas), original);
+      final completo = snapshotMasiva(kits: 1, parcial: false);
+      await expectLater(
+        generarDescargaMasiva(
+          [completo],
+          vista: VistaPdfMasiva.pendientes,
+          rotulos: false,
+        ),
+        throwsFormatException,
+      );
+      (completo['kits'] as List).first['caja'] = '';
+      await expectLater(
+        generarDescargaMasiva(
+          [completo],
+          vista: VistaPdfMasiva.completos,
+          rotulos: true,
+        ),
+        throwsFormatException,
+      );
+    },
+  );
   test('Agrupa líneas y constancia cuando coinciden los documentos', () async {
     final datos = snapshotMasiva(kits: 1, parcial: false);
     final original = (datos['kits'] as List).single as Map<String, dynamic>;
