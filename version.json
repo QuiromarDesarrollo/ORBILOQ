@@ -1,1 +1,1 @@
-{"app_name":"orbiloq_wms","version":"1.0.0","build_number":"1","package_name":"orbiloq_wms","release":"20261201-empaque-pendientes","source_revision":"97a90fff91d2c45ee912f33ecff5ec7a7ff94468","feature":"registrar_solo_kits_pendientes","database_changes_in_this_release":true}
+{"app_name":"orbiloq_wms","version":"1.0.0","build_number":"1","package_name":"orbiloq_wms","release":"20261203-pdf-parcial","source_revision":"1b4c4ade540de7b05f1435c4e27ddc1a92600566","feature":"descarga_pdf_parcial_y_pendientes","database_changes_in_this_release":true}
